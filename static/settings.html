@@ -22,6 +22,17 @@
   button { background: #2563eb; color: #fff; border: 0; border-radius: 8px; padding: 9px 16px; font: inherit; font-weight: 600; cursor: pointer; white-space: nowrap; }
   button.sec { background: #1f2937; color: #e5e7eb; }
   button:disabled { opacity: .5; cursor: default; }
+  .cal { display: flex; align-items: center; gap: 10px; background: #0b0f17; border: 1px solid #1f2937; border-radius: 10px; padding: 9px 12px; margin-top: 8px; }
+  .dot { width: 14px; height: 14px; border-radius: 50%; flex: none; }
+  .cal .nm { flex: 1; min-width: 0; }
+  .cal .nm b { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .cal .nm small { color: #94a3b8; }
+  .cal button { padding: 6px 12px; font-size: 13px; }
+  .cal.edit { display: block; }
+  .sw { display: flex; gap: 8px; margin-top: 10px; }
+  .sw i { width: 28px; height: 28px; border-radius: 50%; cursor: pointer; border: 3px solid transparent; }
+  .sw i.sel { border-color: #fff; }
+  h3 { font-size: 14px; margin: 18px 0 0; }
   ul { list-style: none; margin: 10px 0 0; padding: 0; }
   li button { width: 100%; text-align: left; background: #0b0f17; border: 1px solid #1f2937; font-weight: 500; margin-top: 6px; }
   li button:hover { border-color: #3b82f6; }
@@ -37,13 +48,17 @@
 
   <section>
     <h2>Agenda</h2>
-    <p class="status" id="icsStatus">…</p>
-    <input id="icsUrl" type="password" autocomplete="off" placeholder="Cole aqui o link .ics">
-    <div class="row">
-      <button id="icsSave">Guardar</button>
-      <button id="icsRemove" class="sec">Remover</button>
-    </div>
-    <p class="help">No Outlook na web: Definições › Calendário › Calendários partilhados › Publicar um calendário › escolha o calendário e o nível de detalhe › Publicar › copie o link ICS (termina em .ics). Esse link dá acesso de leitura ao calendário; não o partilhe.</p>
+    <p class="status" id="calStatus">…</p>
+    <div id="calList"></div>
+
+    <h3 id="addTitle">Adicionar calendário</h3>
+    <div class="row"><input id="calName" maxlength="30" placeholder="Nome (ex.: Trabalho, Pessoal)" autocomplete="off"></div>
+    <div class="sw" id="calSw"></div>
+    <div class="row"><input id="calUrl" type="password" autocomplete="off" placeholder="Cole aqui o link .ics"></div>
+    <div class="row"><button id="calAdd">Adicionar</button></div>
+    <p class="help"><b>Outlook:</b> Outlook na web › Definições › Calendário › Calendários partilhados › Publicar um calendário › escolha o calendário e o nível de detalhe › Publicar › copie o link ICS (termina em .ics).</p>
+    <p class="help"><b>Google:</b> calendar.google.com › Definições › escolha o calendário (à esquerda) › "Integrar calendário" › copie o "Endereço secreto no formato iCal".</p>
+    <p class="help">Estes links dão acesso de leitura ao calendário: não os partilhe. O Mac testa o link antes de guardar e nunca o mostra depois.</p>
   </section>
 
   <section>
@@ -94,12 +109,79 @@ async function api(path, body) {
   return d;
 }
 
+var newColor = null;
+
+function swatches(box, palette, cur, onPick) {
+  box.innerHTML = "";
+  palette.forEach(function (c) {
+    var i = document.createElement("i");
+    i.style.background = c;
+    if (c === cur) i.className = "sel";
+    i.onclick = function () { onPick(c); };
+    box.appendChild(i);
+  });
+}
+
+function renderCals() {
+  var s = state, list = $("calList");
+  list.innerHTML = "";
+  var n = s.calendars.length;
+  var st = $("calStatus");
+  if (n) { st.textContent = n + (n === 1 ? " calendário configurado ✓" : " calendários configurados ✓"); st.className = "status ok"; }
+  else { st.textContent = "Nenhum calendário configurado"; st.className = "status off"; }
+  s.calendars.forEach(function (c) {
+    var row = document.createElement("div");
+    row.className = "cal";
+    var dot = document.createElement("span"); dot.className = "dot"; dot.style.background = c.color;
+    var nm = document.createElement("div"); nm.className = "nm";
+    var b = document.createElement("b"); b.textContent = c.name;
+    var sm = document.createElement("small"); sm.textContent = c.host;
+    nm.appendChild(b); nm.appendChild(sm);
+    var ed = document.createElement("button"); ed.className = "sec"; ed.textContent = "Editar";
+    var rm = document.createElement("button"); rm.className = "sec"; rm.textContent = "Remover";
+    rm.onclick = function () {
+      if (confirm("Remover o calendário " + c.name + "?")) save({ calendar_remove: c.id }, "Calendário removido. Recarregue o tablet.");
+    };
+    ed.onclick = function () { editCal(c, row); };
+    row.appendChild(dot); row.appendChild(nm); row.appendChild(ed); row.appendChild(rm);
+    list.appendChild(row);
+  });
+  var full = n >= s.max_calendars;
+  $("calAdd").disabled = full;
+  $("addTitle").textContent = full ? "Limite de " + s.max_calendars + " calendários atingido" : "Adicionar calendário";
+  if (!newColor) newColor = s.palette[n % s.palette.length];
+  swatches($("calSw"), s.palette, newColor, function (c) { newColor = c; renderCals(); });
+}
+
+function editCal(c, row) {
+  row.className = "cal edit";
+  row.innerHTML = "";
+  var name = document.createElement("input"); name.value = c.name; name.maxLength = 30;
+  var sw = document.createElement("div"); sw.className = "sw";
+  var color = c.color;
+  function paint() { swatches(sw, state.palette, color, function (x) { color = x; paint(); }); }
+  paint();
+  var url = document.createElement("input"); url.type = "password"; url.autocomplete = "off";
+  url.placeholder = "Novo link .ics (opcional)";
+  url.style.marginTop = "10px";
+  var r = document.createElement("div"); r.className = "row";
+  var ok = document.createElement("button"); ok.textContent = "Guardar";
+  var no = document.createElement("button"); no.className = "sec"; no.textContent = "Cancelar";
+  no.onclick = renderCals;
+  ok.onclick = async function () {
+    var body = { id: c.id, name: name.value.trim(), color: color };
+    if (url.value.trim()) body.url = url.value.trim();
+    ok.disabled = true;
+    if (body.url) toast("A testar o link…");
+    if (!(await save({ calendar_update: body }, "Calendário atualizado. Recarregue o tablet."))) ok.disabled = false;
+  };
+  r.appendChild(ok); r.appendChild(no);
+  row.appendChild(name); row.appendChild(sw); row.appendChild(url); row.appendChild(r);
+}
+
 function render() {
   var s = state;
-  var st = $("icsStatus");
-  if (s.has_ics) { st.textContent = "Configurado ✓ (" + s.ics_host + ")"; st.className = "status ok"; }
-  else { st.textContent = "Não configurado"; st.className = "status off"; }
-  $("icsRemove").disabled = !s.has_ics;
+  renderCals();
   $("wxCurrent").textContent = s.weather.label + " (" + s.weather.latitude + ", " + s.weather.longitude + ")";
   var sel = $("tz");
   if (!sel.options.length) {
@@ -123,17 +205,16 @@ async function save(body, okMsg) {
   } catch (e) { toast(e.message, true); return false; }
 }
 
-$("icsSave").onclick = async function () {
-  var v = $("icsUrl").value.trim();
-  if (!v) { toast("Cole o link .ics primeiro", true); return; }
-  $("icsSave").disabled = true;
+$("calAdd").onclick = async function () {
+  var name = $("calName").value.trim(), url = $("calUrl").value.trim();
+  if (!name) { toast("Escreva um nome para o calendário", true); return; }
+  if (!url) { toast("Cole o link .ics primeiro", true); return; }
+  $("calAdd").disabled = true;
   toast("A testar o link…");
-  var ok = await save({ ics_url: v }, function (d) { return "Agenda guardada: " + d.events + " eventos encontrados. Recarregue o tablet."; });
-  $("icsSave").disabled = false;
-  if (ok) $("icsUrl").value = "";
-};
-$("icsRemove").onclick = function () {
-  if (confirm("Remover a agenda?")) save({ ics_url: "" }, "Agenda removida. Recarregue o tablet.");
+  var ok = await save({ calendar_add: { name: name, color: newColor, url: url } },
+    function (d) { return "Calendário adicionado: " + d.events + " eventos encontrados. Recarregue o tablet."; });
+  if (ok) { $("calName").value = ""; $("calUrl").value = ""; newColor = null; renderCals(); }
+  else $("calAdd").disabled = false;
 };
 
 async function search() {

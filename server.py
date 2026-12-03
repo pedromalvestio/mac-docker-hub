@@ -1165,7 +1165,7 @@ CALENDAR = calendar_ics.CalendarWatcher(os.path.dirname(CONFIG_PATH), SETTINGS)
 
 
 def _on_settings_changed(keys):
-    if "ics_url" in keys or "timezone" in keys:
+    if "calendars" in keys or "timezone" in keys:
         CALENDAR.refresh_async()
 
 
@@ -1242,10 +1242,13 @@ class DeckHandler(BaseHTTPRequestHandler):
 
     def _settings_view(self):
         st = SETTINGS.get()
-        host = ""
-        if st["ics_url"]:
-            host = urllib.parse.urlparse(st["ics_url"]).hostname or ""
-        return {"has_ics": bool(st["ics_url"]), "ics_host": host, "weather": st["weather"],
+        cals = []
+        for c in st.get("calendars", []):
+            host = urllib.parse.urlparse(c.get("url") or "").hostname or ""
+            cals.append({"id": c["id"], "name": c["name"], "color": c["color"], "host": host,
+                         "configured": True})
+        return {"calendars": cals, "max_calendars": settings_store.MAX_CALENDARS,
+                "palette": list(settings_store.CAL_PALETTE), "weather": st["weather"],
                 "timezone": st["timezone"], "mac_timezone": settings_store.mac_timezone(),
                 "timezones": settings_store.available_timezones()}
 
@@ -1299,21 +1302,37 @@ class DeckHandler(BaseHTTPRequestHandler):
         except Exception:
             self._send_json({"ok": False, "error": "JSON inválido"}, status=HTTPStatus.BAD_REQUEST)
             return
-        partial = {k: data[k] for k in ("ics_url", "weather", "timezone") if k in data}
+        keys = ("weather", "timezone", "calendar_add", "calendar_update", "calendar_remove")
+        partial = {k: data[k] for k in keys if k in data}
         if not partial:
             self._send_json({"ok": False, "error": "Nada para guardar"}, status=HTTPStatus.BAD_REQUEST)
             return
         extra = {}
         try:
-            if isinstance(partial.get("ics_url"), str) and partial["ics_url"].strip():
-                url = partial["ics_url"].strip()
-                if not url.lower().startswith("https://"):
-                    raise ValueError("O link do calendário tem de começar por https://")
-                tz = SETTINGS.tzinfo()
-                if "timezone" in partial and partial["timezone"] in zoneinfo.available_timezones():
-                    tz = zoneinfo.ZoneInfo(partial["timezone"])
-                extra["events"] = calendar_ics.test_url(url, tz)
-            SETTINGS.update(partial)
+            tz = SETTINGS.tzinfo()
+            if "timezone" in partial and partial["timezone"] in zoneinfo.available_timezones():
+                tz = zoneinfo.ZoneInfo(partial["timezone"])
+            if "calendar_add" in partial:
+                c = partial.pop("calendar_add")
+                c = settings_store._clean_calendar(c)  # valida antes de qualquer rede
+                extra["events"] = calendar_ics.test_url(c["url"], tz)
+                extra["id"] = SETTINGS.add_calendar(c)
+            if "calendar_update" in partial:
+                c = partial.pop("calendar_update")
+                if not isinstance(c, dict) or not isinstance(c.get("id"), str):
+                    raise ValueError("Calendário inválido")
+                changes = {k: c.get(k) for k in ("name", "color", "url") if c.get(k) is not None}
+                if changes.get("url") is not None:
+                    changes["url"] = settings_store._clean_url(changes["url"])
+                    extra["events"] = calendar_ics.test_url(changes["url"], tz)
+                SETTINGS.update_calendar(c["id"], changes)
+            if "calendar_remove" in partial:
+                cid = partial.pop("calendar_remove")
+                if not isinstance(cid, str):
+                    raise ValueError("Calendário inválido")
+                SETTINGS.remove_calendar(cid)
+            if partial:
+                SETTINGS.update(partial)
         except ValueError as exc:
             self._send_json({"ok": False, "error": str(exc)}, status=HTTPStatus.BAD_REQUEST)
             return
@@ -1361,7 +1380,9 @@ class DeckHandler(BaseHTTPRequestHandler):
         t = CALENDAR.today()
         events = [{k: v for k, v in e.items() if k != "teams_url"} | {"teams": bool(e.get("teams_url"))}
                   for e in t["events"]]
-        self._send_json({"ok": True, "status": status, "events": events,
+        cals = [{"id": c["id"], "name": c["name"], "color": c["color"], "ok": c["ok"]}
+                for c in CALENDAR.calendars_status()]
+        self._send_json({"ok": True, "status": status, "events": events, "calendars": cals,
                          "next_uid": t["next_uid"], "now": t["now"]})
 
     def do_GET(self):

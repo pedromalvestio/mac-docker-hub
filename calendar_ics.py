@@ -1,6 +1,6 @@
-"""Agenda do dia a partir de um calendário ICS publicado (Outlook na web).
+"""Agenda do dia a partir de calendários ICS publicados (Outlook na web, Google Calendar…).
 
-O URL do ICS é um segredo (dá acesso de leitura ao calendário): fica só nas
+Os URLs dos ICS são segredos (dão acesso de leitura ao calendário): ficam só nas
 preferências locais (`settings.json`, via settings_store; `calendar.json` serve
 apenas de migração) e nunca é registado, devolvido pela API nem escrito no repositório.
 """
@@ -105,7 +105,10 @@ def parse_events(ics_bytes, start, end, tz=None):
         if not all_day and e_ts - s_ts >= 86400:
             all_day = True  # eventos de vários dias (ex.: férias) tratam-se como "dia inteiro"
         busy = _s(ev.get("X-MICROSOFT-CDO-BUSYSTATUS")).upper()
-        st = _BUSY_MAP.get(busy, "busy")
+        if busy:
+            st = _BUSY_MAP.get(busy, "busy")
+        else:  # Google & outros: TRANSP:TRANSPARENT = livre
+            st = "free" if _s(ev.get("TRANSP")).upper() == "TRANSPARENT" else "busy"
         if status == "TENTATIVE":
             st = "tentative"
         teams = _find_teams(ev)
@@ -153,15 +156,42 @@ def test_url(url, tz):
         raise ValueError("O link não devolveu um calendário ICS válido")
 
 
+def merge_events(feeds):
+    """feeds: lista de (cal_dict{id,name,color}, [eventos]) por ordem de prioridade.
+    Junta tudo, marca cal_id/cal_name/cal_color e remove duplicados (mesmo UID + início):
+    o primeiro calendário ganha."""
+    seen = set()
+    out = []
+    for cal, events in feeds:
+        for e in events:
+            if e["uid"] in seen:
+                continue
+            seen.add(e["uid"])
+            m = dict(e)
+            m["cal_id"] = cal["id"]
+            m["cal_name"] = cal["name"]
+            m["cal_color"] = cal["color"]
+            out.append(m)
+    out.sort(key=lambda e: (e["start"], e["end"]))
+    return out
+
+
+def _host(url):
+    try:
+        import urllib.parse
+        return urllib.parse.urlparse(url).hostname or ""
+    except Exception:
+        return ""
+
+
 class CalendarWatcher:
     def __init__(self, config_dir, store=None):
         self._dir = config_dir
         self._store = store
         self._refresh_lock = threading.Lock()
         self._lock = threading.Lock()
-        self._events = []
-        self._status = {"ok": False, "error": "Calendário não configurado", "last_fetch": None,
-                        "configured": False}
+        # id -> {"key": hash do url, "events": [...], "ok", "error", "last_fetch"}
+        self._cache = {}
         self._started = False
 
     @property
@@ -173,16 +203,16 @@ class CalendarWatcher:
                 pass
         return _local_tz()
 
-    # -- configuração (o URL nunca sai deste módulo) --
-    def _read_url(self):
+    # -- configuração (os URLs nunca saem deste módulo) --
+    def _read_calendars(self):
         if self._store is not None:
-            return (self._store.get().get("ics_url") or "").strip() or None
+            return [c for c in self._store.calendars() if c.get("url")]
         try:
             with open(calendar_file(self._dir), "r", encoding="utf-8") as f:
                 url = (json.load(f).get("ics_url") or "").strip()
-            return url or None
+            return [{"id": "work", "name": "Trabalho", "color": "#3b82f6", "url": url}] if url else []
         except Exception:
-            return None
+            return []
 
     def start(self):
         with self._lock:
@@ -206,30 +236,77 @@ class CalendarWatcher:
     def refresh_async(self):
         threading.Thread(target=self.refresh, name="deck-calendar-now", daemon=True).start()
 
-    def _refresh(self):
-        url = self._read_url()
-        tz = self._tz
-        if not url:
-            with self._lock:
-                self._events = []
-                self._status = {"ok": False, "error": "Calendário não configurado",
-                                "last_fetch": None, "configured": False}
-            return
+    def _fetch_one(self, cal, tz, results):
         try:
-            events = window_events(fetch_ics(url), tz=tz)
+            results[cal["id"]] = ("ok", window_events(fetch_ics(cal["url"]), tz=tz))
         except Exception:
             # Mensagem genérica de propósito: exceções de urllib podem conter o URL.
-            with self._lock:
-                self._status = {"ok": False, "error": "Falha ao obter o calendário",
-                                "last_fetch": self._status.get("last_fetch"), "configured": True}
-            return
+            results[cal["id"]] = ("err", None)
+
+    def _refresh(self):
+        cals = self._read_calendars()
+        tz = self._tz
+        results = {}
+        threads = [threading.Thread(target=self._fetch_one, args=(c, tz, results), daemon=True) for c in cals]
+        for t in threads:
+            t.start()
+        for t in threads:
+            t.join(FETCH_TIMEOUT_SEC * 2)
+        now = int(time.time())
         with self._lock:
-            self._events = events
-            self._status = {"ok": True, "last_fetch": int(time.time()), "configured": True}
+            ids = {c["id"] for c in cals}
+            for cid in list(self._cache):
+                if cid not in ids:
+                    del self._cache[cid]
+            for c in cals:
+                key = hash(c["url"])
+                ent = self._cache.get(c["id"])
+                if ent is None or ent["key"] != key:
+                    ent = {"key": key, "events": [], "ok": False, "error": None, "last_fetch": None}
+                    self._cache[c["id"]] = ent
+                kind, evs = results.get(c["id"], ("err", None))
+                if kind == "ok":
+                    ent.update(events=evs, ok=True, error=None, last_fetch=now)
+                else:  # mantém o último resultado bom
+                    ent.update(ok=False, error="Falha ao obter o calendário")
+
+    def _meta(self):
+        """Calendários configurados (sem URL), pela ordem das preferências."""
+        return [{"id": c["id"], "name": c["name"], "color": c["color"], "host": _host(c["url"])}
+                for c in self._read_calendars()]
+
+    def calendars_status(self):
+        out = []
+        with self._lock:
+            for m in self._meta():
+                ent = self._cache.get(m["id"])
+                st = dict(m)
+                st.update(ok=bool(ent and ent["ok"]), last_fetch=ent["last_fetch"] if ent else None,
+                          count=len(ent["events"]) if ent else 0)
+                if ent and ent.get("error"):
+                    st["error"] = ent["error"]
+                out.append(st)
+        return out
 
     def status(self):
+        cs = self.calendars_status()
+        if not cs:
+            return {"ok": False, "error": "Calendário não configurado", "last_fetch": None,
+                    "configured": False}
+        st = {"ok": any(c["ok"] for c in cs), "configured": True,
+              "last_fetch": max([c["last_fetch"] for c in cs if c["last_fetch"]] or [None])}
+        if not st["ok"]:
+            st["error"] = "Falha ao obter o calendário"
+        return st
+
+    def _merged(self):
         with self._lock:
-            return dict(self._status)
+            feeds = []
+            for m in self._meta():
+                ent = self._cache.get(m["id"])
+                if ent:
+                    feeds.append((m, list(ent["events"])))
+        return merge_events(feeds)
 
     def today(self, now_ts=None):
         now_ts = int(now_ts if now_ts else time.time())
@@ -237,8 +314,7 @@ class CalendarWatcher:
         d0 = now.replace(hour=0, minute=0, second=0, microsecond=0)
         d1 = d0 + dt.timedelta(days=1)
         a, b = int(d0.timestamp()), int(d1.timestamp())
-        with self._lock:
-            evs = list(self._events)
+        evs = self._merged()
         res = [dict(e) for e in evs
                if e["start"] < b and (e["end"] > a or (e["end"] == e["start"] and e["start"] >= a))]
         res.sort(key=lambda e: (0 if e["all_day"] else 1, e["start"], e["end"]))
@@ -257,10 +333,9 @@ class CalendarWatcher:
         return {"events": res, "next_uid": nxt["uid"] if nxt else None, "now": now_ts}
 
     def event(self, uid):
-        with self._lock:
-            for e in self._events:
-                if e["uid"] == uid:
-                    return dict(e)
+        for e in self._merged():
+            if e["uid"] == uid:
+                return dict(e)
         return None
 
     def next_str(self):
