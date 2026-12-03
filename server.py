@@ -1443,7 +1443,7 @@ class DeckHandler(BaseHTTPRequestHandler):
             self._settings_post()
             return
         if path not in ("/api/action", "/api/pomodoro_alert", "/api/outlook/seen", "/api/outlook/open",
-                    "/api/calendar/join"):
+                    "/api/calendar/join", "/api/calendar/open"):
             self.send_error(HTTPStatus.NOT_FOUND, "Not found")
             return
         length = int(self.headers.get("Content-Length", "0"))
@@ -1465,6 +1465,25 @@ class DeckHandler(BaseHTTPRequestHandler):
                 return
             try:
                 subprocess.Popen(["open", url])
+                self._send_json({"ok": True})
+            except Exception as exc:
+                self._send_json({"ok": False, "error": str(exc)})
+            return
+
+        if path == "/api/calendar/open":
+            # Abre no Mac a app do calendário do evento: Google → browser, resto → Outlook
+            if not self._outlook_allowed():
+                return
+            cal_id = str(data.get("cal_id", ""))
+            host = ""
+            for c in CALENDAR._meta():
+                if c["id"] == cal_id:
+                    host = (c.get("host") or "").lower()
+                    break
+            cmd = (["open", "https://calendar.google.com/calendar/r/day"] if "google" in host
+                   else ["open", "-a", "Microsoft Outlook"])
+            try:
+                subprocess.Popen(cmd)
                 self._send_json({"ok": True})
             except Exception as exc:
                 self._send_json({"ok": False, "error": str(exc)})

@@ -248,6 +248,7 @@
     }
     .ag-join:active { background-color: #1d4ed8; }
     .ag-card.past { opacity: 0.45; }
+    .ag-card.tapped { background-color: #1d2b44; }
     .ag-card.now { background-color: #2a2110; border-top-color: #5c4513; border-right-color: #5c4513; border-bottom-color: #5c4513; }
     .ag-card.now .ag-lbl { color: #fbbf24; }
     .ag-card.next { background-color: #14233f; border-top-color: #1f3a66; border-right-color: #1f3a66; border-bottom-color: #1f3a66; }
@@ -1527,7 +1528,6 @@
           <div class="olm-head">
             <div class="olm-head-l" id="olMailLbl">Últimos e-mails</div>
             <div class="olm-head-s" id="olStatus">A ligar…</div>
-            <div class="olm-head-r"><button class="ol-open" onclick="olOpenMac()">Abrir Outlook no Mac</button></div>
           </div>
           <div id="olMailRows"></div>
         </div>
@@ -2312,12 +2312,28 @@
       if (e.teams && !e._past && !plain) {
         var act = olMk("div", "ag-act");
         var btn = olMk("button", "ag-join", "Entrar");
-        btn.onclick = (function(uid, b) { return function() { agJoin(uid, b); }; })(e.uid, btn);
+        btn.onclick = (function(uid, b) {
+          return function(ev) {
+            ev = ev || window.event;
+            if (ev && ev.stopPropagation) ev.stopPropagation();
+            agJoin(uid, b);
+          };
+        })(e.uid, btn);
         act.appendChild(btn);
         row.appendChild(act);
       }
       card.appendChild(row);
+      card.style.cursor = "pointer";
+      card.onclick = (function(calId, c) { return function() { agOpenOnMac(calId, c); }; })(e.cal_id || "", card);
       return card;
+    }
+
+    // Toque num evento: abre no Mac a app do calendário (Outlook, ou Google Calendar no browser)
+    function agOpenOnMac(calId, card) {
+      if (new Date().getTime() < suppressClickUntil) return;
+      card.className += " tapped";
+      setTimeout(function() { card.className = card.className.replace(" tapped", ""); }, 400);
+      xhrPost("/api/calendar/open", { cal_id: calId }, function() {});
     }
 
     // Faz scroll para o evento a decorrer (ou o próximo), com um evento anterior visível por cima
