@@ -907,6 +907,7 @@ class TelemetryCache:
             f",wind_speed_10m_max,wind_gusts_10m_max,wind_direction_10m_dominant"
             f",apparent_temperature_max,apparent_temperature_min,relative_humidity_2m_mean"
             f",precipitation_sum,uv_index_max,sunrise,sunset"
+            f"&hourly=temperature_2m"
             f"&timezone={urllib.parse.quote(tz, safe='')}&forecast_days=14"
         )
         try:
@@ -996,8 +997,30 @@ def _fmt_weather_day_val(arr, idx, nd=None):
     return round(v, nd)
 
 
+def _peak_hours(raw):
+    """Para cada data (YYYY-MM-DD), a hora (HH:MM) da temperatura máxima e da mínima."""
+    hourly = raw.get("hourly") or {}
+    times = hourly.get("time") or []
+    temps = hourly.get("temperature_2m") or []
+    out = {}
+    for t, v in zip(times, temps):
+        if v is None or not isinstance(t, str) or "T" not in t:
+            continue
+        day, hm = t.split("T", 1)
+        e = out.get(day)
+        if e is None:
+            out[day] = {"max": v, "max_at": hm[:5], "min": v, "min_at": hm[:5]}
+            continue
+        if v > e["max"]:
+            e["max"], e["max_at"] = v, hm[:5]
+        if v < e["min"]:
+            e["min"], e["min_at"] = v, hm[:5]
+    return out
+
+
 def _format_weather(raw, label):
     cur = raw.get("current", {})
+    peaks = _peak_hours(raw)
     daily = raw.get("daily", {})
     cur_code = cur.get("weather_code", 0)
     desc, icon = _wmo_info(cur_code)
@@ -1033,6 +1056,8 @@ def _format_weather(raw, label):
             "uv": _fmt_weather_day_val(uvm, idx, 1),
             "sunrise": _hhmm(srs[idx]) if idx < len(srs) else None,
             "sunset": _hhmm(sst[idx]) if idx < len(sst) else None,
+            "max_at": (peaks.get(dates[idx]) or {}).get("max_at"),
+            "min_at": (peaks.get(dates[idx]) or {}).get("min_at"),
         })
 
     return {

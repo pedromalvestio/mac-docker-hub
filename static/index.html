@@ -882,24 +882,109 @@
     .wh-mid {
       display: table-cell;
       vertical-align: middle;
-      width: 34%;
+      width: 30%;
     }
     .weather-hero-right {
       display: table-cell;
       vertical-align: middle;
       text-align: left;
-      width: 48%;
+      width: 52%;
       font-size: 14px;
       color: #b8c7dc;
       line-height: 1.5;
     }
-    .wd-col {
+    .w-peaks {
+      white-space: nowrap;
+      margin-bottom: 6px;
+    }
+    .w-peak {
       display: inline-block;
-      width: 49%;
+      vertical-align: middle;
+      border-radius: 8px;
+      padding: 2px 10px;
+      margin-right: 6px;
+      font-size: 15px;
+      line-height: 1.3;
+    }
+    .w-peak b {
+      font-size: 21px;
+    }
+    .w-peak-max {
+      background-color: #3a1f1f;
+      border: 1px solid #7f3b3b;
+      color: #fca5a5;
+    }
+    .w-peak-max b { color: #fecaca; }
+    .w-peak-min {
+      background-color: #172a45;
+      border: 1px solid #2f5a8f;
+      color: #93c5fd;
+    }
+    .w-peak-min b { color: #dbeafe; }
+    .w-tiles {
+      font-size: 0;
+      white-space: normal;
+    }
+    .w-tile {
+      display: inline-block;
       vertical-align: top;
+      width: 24%;
+      margin: 0 1% 5px 0;
+      background-color: #1b2536;
+      border: 1px solid #2a3a54;
+      border-radius: 8px;
+      padding: 3px 5px 4px 5px;
       white-space: nowrap;
       overflow: hidden;
     }
+    .w-tile-ic {
+      display: inline-block;
+      vertical-align: middle;
+      width: 24px;
+      margin-right: 5px;
+    }
+    .w-tile-ic svg {
+      display: block;
+    }
+    .w-tile-tx {
+      display: inline-block;
+      vertical-align: middle;
+    }
+    .w-tile-lbl {
+      display: block;
+      font-size: 11px;
+      color: #8299b8;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+      line-height: 14px;
+    }
+    .w-tile-val {
+      display: block;
+      font-size: 19px;
+      font-weight: bold;
+      color: #f1f5fb;
+      line-height: 23px;
+    }
+    .w-tile-val small {
+      font-size: 13px;
+      font-weight: normal;
+      color: #a9bbd3;
+    }
+    .w-peak-lbl {
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: 1px;
+      opacity: 0.85;
+    }
+    .f-peak {
+      font-size: 11px;
+      color: #9fb2cc;
+      height: 14px;
+      line-height: 14px;
+      white-space: nowrap;
+    }
+    .f-peak .fp-max { color: #fca5a5; }
+    .f-peak .fp-min { color: #93c5fd; }
     .w-temp-min {
       font-size: 30px;
       font-weight: normal;
@@ -1730,7 +1815,7 @@
         wIcon.firstChild.setAttribute("height", heroIconSize);
       }
       var fH = Math.max(90, Math.floor((innerH - heroH - 10) / 2) - 6);
-      fIconSize = Math.max(28, Math.min(64, Math.floor(fH * 0.36)));
+      fIconSize = Math.max(28, Math.min(60, Math.floor(fH * 0.32)));
       var fCards = document.getElementsByClassName("forecast-card");
       for (var k = 0; k < fCards.length; k++) {
         fCards[k].style.height = fH + "px";
@@ -3019,10 +3104,6 @@
       return (v === null || v === undefined) ? "--" : (v + (suffix || ""));
     }
 
-    function wxLine(label, val) {
-      return label + ": <b>" + val + "</b><br>";
-    }
-
     // Índice de "hoje" segundo a data do Mac (a API pode ter cache de ontem)
     function wxTodayIdx(days) {
       var t = macToday();
@@ -3032,6 +3113,67 @@
       return 0;
     }
 
+    // "14:00" -> "14h", "06:30" -> "6h30"
+    function wxHourShort(hm) {
+      if (!hm) return "--";
+      var h = parseInt(hm.substr(0, 2), 10), m = hm.substr(3, 2);
+      return h + "h" + (m === "00" ? "" : m);
+    }
+
+    function wxPeaks(d) {
+      if (!d || (!d.max_at && !d.min_at)) return "";
+      return '<div class="w-peaks">' +
+        '<span class="w-peak w-peak-max"><span class="w-peak-lbl">\u25B2 Máx</span> <b>' +
+          Math.round(d.max_c) + '°</b> às <b>' + wxVal(d.max_at) + '</b></span>' +
+        '<span class="w-peak w-peak-min"><span class="w-peak-lbl">\u25BC Mín</span> <b>' +
+          Math.round(d.min_c) + '°</b> às <b>' + wxVal(d.min_at) + '</b></span>' +
+        '</div>';
+    }
+
+    // Ícones dos blocos de detalhe (traço na cor do valor)
+    var WX_IC = {
+      feels: '<path d="M10 4a2 2 0 0 1 4 0v10a4 4 0 1 1-4 0z"></path><path d="M12 9v7"></path>',
+      hum: '<path d="M12 3c0 0-6 7-6 11a6 6 0 0 0 12 0c0-4-6-11-6-11z"></path><path d="M9.5 14.5a2.5 2.5 0 0 0 2.5 2.5"></path>',
+      wind: '<path d="M3 8h10a3 3 0 1 0-3-3"></path><path d="M3 12h15a3 3 0 1 1-3 3"></path><path d="M3 16h7"></path>',
+      gust: '<path d="M2 7h12a2.5 2.5 0 1 0-2.5-2.5"></path><path d="M2 12h18a2.5 2.5 0 1 1-2.5 2.5"></path><path d="M2 17h9a2.5 2.5 0 1 1-2.5 2.5"></path>',
+      rain: '<path d="M7 14a4 4 0 0 1-.5-8 5.5 5.5 0 0 1 10.5 1.5 3.3 3.3 0 0 1 0 6.5z"></path><path d="M8 17l-1 3"></path><path d="M12 17l-1 3"></path><path d="M16 17l-1 3"></path>',
+      uv: '<circle cx="12" cy="12" r="4"></circle><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"></path>',
+      rise: '<path d="M5 17a7 7 0 0 1 14 0"></path><path d="M2 21h20"></path><path d="M12 3v6"></path><path d="M9 6l3-3 3 3"></path>',
+      set: '<path d="M5 17a7 7 0 0 1 14 0"></path><path d="M2 21h20"></path><path d="M12 3v6"></path><path d="M9 6l3 3 3-3"></path>'
+    };
+
+    function wxTile(icon, label, val, color) {
+      var col = color || "#cbd5e1";
+      return '<div class="w-tile">' +
+        '<span class="w-tile-ic"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="' + col +
+          '" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">' + WX_IC[icon] + '</svg></span>' +
+        '<span class="w-tile-tx"><span class="w-tile-lbl">' + label + '</span>' +
+        '<span class="w-tile-val"' + (color ? ' style="color:' + color + '"' : '') + '>' + val + '</span></span></div>';
+    }
+
+    function wxUvColor(uv) {
+      if (uv === null || uv === undefined) return null;
+      if (uv < 3) return "#86efac";
+      if (uv < 6) return "#fde047";
+      if (uv < 8) return "#fdba74";
+      return "#fca5a5";
+    }
+
+    function wxWindVal(kmh, dir) {
+      if (kmh === null || kmh === undefined) return "--";
+      return Math.round(kmh) + '<small> km/h</small>';
+    }
+
+    function wxRainVal(pct, mm) {
+      var v = wxVal(pct, "%");
+      if (mm !== null && mm !== undefined && mm > 0) v += '<small> ' + mm + 'mm</small>';
+      return v;
+    }
+
+    function wxRound(v) {
+      return (v === null || v === undefined) ? null : Math.round(v);
+    }
+
     function renderWeatherHero() {
       var w = wxData;
       if (!w || !w.current) return;
@@ -3039,40 +3181,32 @@
       var days = w.daily || [];
       var d = days[wxSel] || null;
       var today = days.length ? days[wxTodayIdx(days)] : null;
-      var left = "", right = "";
-      var wd;
+      var t = "";
+      var src = (wxSel === 0 || !d) ? today : d;
       document.getElementById("wCity").innerHTML = w.location;
       if (wxSel === 0 || !d) {
         document.getElementById("wIcon").innerHTML = wxSvg(c.code, heroIconSize);
         document.getElementById("wTemp").innerHTML = c.temp_c + "°C";
         document.getElementById("wDesc").innerHTML = '<span class="w-label">Hoje · Agora</span><br>' + c.desc;
-        wd = wxVal(c.wind_kmh, " km/h") + (c.wind_dir ? " " + c.wind_dir : "");
-        left += wxLine("Sensação", c.feels_c + "°C");
-        left += wxLine("Umidade", wxVal(c.humidity, "%"));
-        left += wxLine("Vento", wd);
-        if (today) {
-          left += wxLine("Hoje mín/máx", today.min_c + "° / " + today.max_c + "°");
-          right += wxLine("Chuva", wxVal(today.precip_pct, "%"));
-          right += wxLine("UV", wxVal(today.uv));
-          right += wxLine("Nascer", wxVal(today.sunrise));
-          right += wxLine("Pôr do sol", wxVal(today.sunset));
-        }
+        t += wxTile("feels", "Sensação", wxVal(wxRound(c.feels_c), "°"), "#fda4af");
+        t += wxTile("hum", "Umidade", wxVal(c.humidity, "%"), "#7dd3fc");
+        t += wxTile("wind", "Vento" + (c.wind_dir ? " " + c.wind_dir : ""), wxWindVal(c.wind_kmh), "#cbd5e1");
       } else {
         document.getElementById("wIcon").innerHTML = wxSvg(d.code, heroIconSize);
         document.getElementById("wTemp").innerHTML = d.max_c + '° <span class="w-temp-min">/ ' + d.min_c + '°</span>';
         document.getElementById("wDesc").innerHTML = '<span class="w-label">' + formatDayFull(d.date) + '</span><br>' + d.desc;
-        wd = wxVal(d.wind_kmh, " km/h") + (d.wind_dir ? " " + d.wind_dir : "");
-        left += wxLine("Sensação máx/mín", wxVal(d.feels_max_c, "°") + " / " + wxVal(d.feels_min_c, "°"));
-        left += wxLine("Umidade méd.", wxVal(d.humidity, "%"));
-        left += wxLine("Vento máx", wd);
-        left += wxLine("Rajadas", wxVal(d.gust_kmh, " km/h"));
-        right += wxLine("Chuva", wxVal(d.precip_pct, "%") + " · " + wxVal(d.precip_mm, " mm"));
-        right += wxLine("UV máx", wxVal(d.uv));
-        right += wxLine("Nascer", wxVal(d.sunrise));
-        right += wxLine("Pôr do sol", wxVal(d.sunset));
+        t += wxTile("feels", "Sensação", wxVal(wxRound(d.feels_max_c), "°") + '<small> / ' + wxVal(wxRound(d.feels_min_c), "°") + '</small>', "#fda4af");
+        t += wxTile("hum", "Umidade", wxVal(d.humidity, "%"), "#7dd3fc");
+        t += wxTile("wind", "Vento" + (d.wind_dir ? " " + d.wind_dir : ""), wxWindVal(d.wind_kmh), "#cbd5e1");
       }
-      document.getElementById("wDetails").innerHTML =
-        '<div class="wd-col">' + left + '</div><div class="wd-col">' + right + '</div>';
+      if (src) {
+        t += wxTile("gust", "Rajadas", wxWindVal(src.gust_kmh), "#a5b4fc");
+        t += wxTile("rain", "Chuva", wxRainVal(src.precip_pct, src.precip_mm), "#60a5fa");
+        t += wxTile("uv", "UV máx", wxVal(src.uv), wxUvColor(src.uv) || "#fde047");
+        t += wxTile("rise", "Nascer", wxVal(src.sunrise), "#fcd34d");
+        t += wxTile("set", "Pôr do sol", wxVal(src.sunset), "#fdba74");
+      }
+      document.getElementById("wDetails").innerHTML = wxPeaks(src) + '<div class="w-tiles">' + t + '</div>';
     }
 
     function renderWeatherCards() {
@@ -3097,6 +3231,7 @@
             '<div class="f-temps">' + d.max_c + '° <span class="f-min">' + d.min_c + '°</span></div>' +
             '<div class="f-rain">' + rain + '</div>' +
             '<div class="f-wind">' + wind + '</div>' +
+            '<div class="f-peak">' + (d.max_at ? '<span class="fp-max">\u25B2' + wxHourShort(d.max_at) + '</span> <span class="fp-min">\u25BC' + wxHourShort(d.min_at) + '</span>' : '') + '</div>' +
           '</div></div>' +
         '</div>';
       }
