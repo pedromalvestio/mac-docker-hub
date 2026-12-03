@@ -18,13 +18,31 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 STATIC_DIR = os.path.join(BASE_DIR, "static")
-CONFIG_PATH = os.path.join(BASE_DIR, "buttons.json")
 TEMP_BIN = os.path.join(BASE_DIR, "temp_sensor")
 TEMP_SRC = os.path.join(BASE_DIR, "temp_sensor.c")
 MEDIA_BIN = os.path.join(BASE_DIR, "media_key")
 MEDIA_SRC = os.path.join(BASE_DIR, "media_key.m")
 
 DEFAULT_PORT = int(os.environ.get("DECK_PORT", "8765"))
+
+
+def resolve_config_path():
+    """Resolve onde fica o buttons.json (env > app empacotado > pasta do projeto)."""
+    env_path = os.environ.get("DECK_CONFIG")
+    if env_path:
+        return env_path
+    default_cfg = os.path.join(BASE_DIR, "buttons.json")
+    if getattr(sys, "frozen", False):
+        cfg_dir = os.path.expanduser("~/Library/Application Support/MacTabletDeck")
+        cfg_path = os.path.join(cfg_dir, "buttons.json")
+        os.makedirs(cfg_dir, exist_ok=True)
+        if not os.path.exists(cfg_path) and os.path.exists(default_cfg):
+            shutil.copyfile(default_cfg, cfg_path)
+        return cfg_path
+    return default_cfg
+
+
+CONFIG_PATH = resolve_config_path()
 WEATHER_TTL_SEC = 900  # 15 minutos
 
 # --- Leitura de CPU via Mach host_statistics (sem sudo / sem top) ---
@@ -363,8 +381,11 @@ class TelemetryCache:
         return {"used_gb": used_gb, "total_gb": total_gb, "pct": pct}
 
     def start(self):
-        t = threading.Thread(target=self._loop, daemon=True)
-        t.start()
+        with self._lock:
+            if getattr(self, "_thread", None) is not None:
+                return
+            self._thread = threading.Thread(target=self._loop, daemon=True)
+            self._thread.start()
 
     def _loop(self):
         tick_counter = 0
@@ -670,23 +691,103 @@ class DeckHandler(BaseHTTPRequestHandler):
         self._send_json({"ok": ok, "message": msg})
 
 
+class _DeckServer(ThreadingHTTPServer):
+    allow_reuse_address = True
+    daemon_threads = True
+
+
+_SERVER_LOCK = threading.Lock()
+_HTTPD = None
+_SERVER_THREAD = None
+_SERVER_PORT = None
+
+
+def _build_urls(port):
+    return {
+        "local": f"http://127.0.0.1:{port}",
+        "lan": f"http://{get_local_ip()}:{port}",
+    }
+
+
+def start_server(port=None, host="0.0.0.0"):
+    """Inicia o servidor HTTP em thread daemon. Idempotente; nunca levanta OSError."""
+    global _HTTPD, _SERVER_THREAD, _SERVER_PORT
+    if port is None:
+        port = DEFAULT_PORT
+    with _SERVER_LOCK:
+        if _HTTPD is not None:
+            return {"ok": True, "port": _SERVER_PORT, "urls": _build_urls(_SERVER_PORT)}
+        try:
+            httpd = _DeckServer((host, port), DeckHandler)
+        except OSError as exc:
+            if exc.errno in (48, 98):
+                msg = f"Porta {port} já está em uso"
+            else:
+                msg = f"Não foi possível iniciar o servidor na porta {port}: {exc.strerror or exc}"
+            return {"ok": False, "error": msg}
+        TELEMETRY.start()
+        ensure_temp_binary()
+        ensure_media_binary()
+        thread = threading.Thread(target=httpd.serve_forever, name="deck-http", daemon=True)
+        thread.start()
+        _HTTPD, _SERVER_THREAD, _SERVER_PORT = httpd, thread, port
+        return {"ok": True, "port": port, "urls": _build_urls(port)}
+
+
+def stop_server():
+    """Para o servidor HTTP (seguro se já parado)."""
+    global _HTTPD, _SERVER_THREAD, _SERVER_PORT
+    with _SERVER_LOCK:
+        httpd, thread = _HTTPD, _SERVER_THREAD
+        _HTTPD = _SERVER_THREAD = _SERVER_PORT = None
+    if httpd is None:
+        return
+    httpd.shutdown()
+    httpd.server_close()
+    if thread is not None:
+        thread.join(timeout=3)
+
+
+def is_running():
+    with _SERVER_LOCK:
+        return _HTTPD is not None
+
+
+def get_status():
+    with _SERVER_LOCK:
+        running = _HTTPD is not None
+        port = _SERVER_PORT
+    m = TELEMETRY.get_metrics()
+    return {
+        "running": running,
+        "port": port,
+        "urls": _build_urls(port) if running else None,
+        "metrics": {
+            "cpu_pct": m.get("cpu_pct"),
+            "cpu_temp_c": (m.get("temps") or {}).get("cpu_c"),
+            "ram_pct": (m.get("ram") or {}).get("pct"),
+        },
+    }
+
+
 def main():
-    ensure_temp_binary()
-    ensure_media_binary()
-    TELEMETRY.start()
-    local_ip = get_local_ip()
-    server = ThreadingHTTPServer(("0.0.0.0", DEFAULT_PORT), DeckHandler)
+    result = start_server()
+    if not result["ok"]:
+        print(result["error"])
+        sys.exit(1)
+    urls = result["urls"]
     print("==================================================")
     print(" Mac Tablet Deck ativo!")
-    print(f" No Mac (teste):   http://127.0.0.1:{DEFAULT_PORT}")
-    print(f" No Galaxy SM-T110: http://{local_ip}:{DEFAULT_PORT}")
+    print(f" No Mac (teste):   {urls['local']}")
+    print(f" No Galaxy SM-T110: {urls['lan']}")
     print(" Pressione Ctrl+C para encerrar.")
     print("==================================================")
     try:
-        server.serve_forever()
+        while True:
+            time.sleep(1)
     except KeyboardInterrupt:
         print("\nEncerrando Mac Tablet Deck...")
-        server.server_close()
+        stop_server()
 
 
 if __name__ == "__main__":
