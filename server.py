@@ -428,8 +428,8 @@ class TelemetryCache:
             f"https://api.open-meteo.com/v1/forecast?"
             f"latitude={lat}&longitude={lon}"
             f"&current=temperature_2m,relative_humidity_2m,apparent_temperature,weather_code,wind_speed_10m"
-            f"&daily=weather_code,temperature_2m_max,temperature_2m_min"
-            f"&timezone=Europe%2FLisbon&forecast_days=7"
+            f"&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max"
+            f"&timezone=Europe%2FLisbon&forecast_days=14"
         )
         try:
             req = urllib.request.Request(url, headers={"User-Agent": "MacTabletDeck/1.0"})
@@ -466,6 +466,16 @@ _WMO_MAP = {
     61: ("Chuva fraca", "\u2614"),
     63: ("Chuva moderada", "\u2614"),
     65: ("Chuva forte", "\u2614"),
+    56: ("Chuva gelada", "\u2614"),
+    57: ("Chuva gelada", "\u2614"),
+    66: ("Chuva gelada", "\u2614"),
+    67: ("Chuva gelada", "\u2614"),
+    71: ("Neve fraca", "\u2744"),
+    73: ("Neve", "\u2744"),
+    75: ("Neve forte", "\u2744"),
+    77: ("Grãos de neve", "\u2744"),
+    85: ("Aguaceiros de neve", "\u2744"),
+    86: ("Aguaceiros de neve", "\u2744"),
     80: ("Aguaceiros", "\u2614"),
     81: ("Aguaceiros", "\u2614"),
     82: ("Aguaceiros fortes", "\u26c8"),
@@ -490,7 +500,8 @@ def _format_weather(raw, label):
     codes = daily.get("weather_code", [])
     tmax = daily.get("temperature_2m_max", [])
     tmin = daily.get("temperature_2m_min", [])
-    for idx in range(min(7, len(dates))):
+    pprob = daily.get("precipitation_probability_max", [])
+    for idx in range(min(14, len(dates))):
         d_code = codes[idx] if idx < len(codes) else 0
         d_desc, d_icon = _wmo_info(d_code)
         days_out.append({
@@ -500,6 +511,7 @@ def _format_weather(raw, label):
             "icon": d_icon,
             "max_c": round(tmax[idx], 1) if idx < len(tmax) else None,
             "min_c": round(tmin[idx], 1) if idx < len(tmin) else None,
+            "precip_pct": int(pprob[idx]) if idx < len(pprob) and pprob[idx] is not None else None,
         })
 
     return {

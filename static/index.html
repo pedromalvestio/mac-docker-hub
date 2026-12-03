@@ -308,60 +308,227 @@
       margin-top: 2px;
     }
 
-    /* Monitor do Mac */
-    .cards-row {
+    /* Monitor do Mac: console estilo terminal */
+    .console {
+      background-color: #05080a;
+      border: 1px solid #1b2a22;
+      border-radius: 12px;
+      overflow: hidden;
+      font-family: Menlo, "Droid Sans Mono", "Courier New", monospace;
+      color: #9fe3b5;
+    }
+    .con-head {
+      position: relative;
+      height: 34px;
+      line-height: 34px;
+      padding: 0 14px;
+      background-color: #0a1210;
+      border-bottom: 1px solid #16261d;
+      overflow: hidden;
+      white-space: nowrap;
+    }
+    .con-head-l {
+      margin-right: 270px;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      font-size: 13px;
+      color: #8fb5a0;
+    }
+    .con-head-r {
+      position: absolute;
+      right: 14px;
+      top: 0;
+      font-size: 12px;
+      color: #5f8f72;
+    }
+    .dot {
+      display: inline-block;
+      width: 11px;
+      height: 11px;
+      border-radius: 6px;
+      margin-right: 6px;
+      vertical-align: middle;
+    }
+    .dot-r { background-color: #ef4444; }
+    .dot-y { background-color: #f5b52e; }
+    .dot-g { background-color: #28c840; margin-right: 12px; }
+    .con-body {
+      padding: 4px;
       font-size: 0;
+    }
+    .con-grid {
+      display: table;
+      table-layout: fixed;
       width: 100%;
     }
-    .card-half {
-      display: inline-block;
+    .con-row {
+      display: table-row;
+    }
+    .con-cell {
+      display: table-cell;
       width: 50%;
-      padding: 5px;
+      padding: 4px;
       vertical-align: top;
     }
-    .card {
-      background-color: #151d2b;
-      border: 2px solid #243249;
-      border-radius: 12px;
-      padding: 14px 18px;
-      font-size: 14px;
-      display: table;
-      width: 100%;
-    }
-    .card-inner {
-      display: table-cell;
-      vertical-align: middle;
-      width: 100%;
-    }
-    .card-label {
-      font-size: 13px;
-      color: #8fa3bd;
-      text-transform: uppercase;
-      letter-spacing: 0.8px;
-    }
-    .card-val {
-      font-size: 46px;
-      font-weight: bold;
-      color: #ffffff;
-      margin: 10px 0 12px 0;
-    }
-    .bar-bg {
-      width: 100%;
-      height: 14px;
-      background-color: #0c111a;
-      border-radius: 7px;
+    .panel {
+      background-color: #070c0a;
+      border: 1px solid #16261d;
+      border-radius: 8px;
+      padding: 10px 14px;
       overflow: hidden;
-      border: 1px solid #223047;
-    }
-    .bar-fill {
-      height: 100%;
-      width: 0%;
-      background-color: #10b981;
-    }
-    .card-meta {
-      margin-top: 10px;
       font-size: 14px;
-      color: #a9bad0;
+    }
+    .p-head {
+      position: relative;
+      height: 50px;
+      line-height: 50px;
+      white-space: nowrap;
+      overflow: hidden;
+    }
+    .p-icon {
+      display: inline-block;
+      width: 26px;
+      height: 26px;
+      vertical-align: middle;
+      margin-right: 8px;
+      color: #67e8f9;
+    }
+    .p-lbl {
+      font-size: 13px;
+      letter-spacing: 1px;
+      color: #5fb3c4;
+      vertical-align: middle;
+      text-transform: uppercase;
+    }
+    .p-val {
+      position: absolute;
+      right: 0;
+      top: 0;
+      font-size: 42px;
+      line-height: 50px;
+      font-weight: bold;
+      color: #4ade80;
+      text-shadow: 0 0 8px rgba(74, 222, 128, 0.45);
+    }
+    .chart-box {
+      position: relative;
+      height: 90px;
+      margin: 4px 0 8px 0;
+      overflow: hidden;
+      border-bottom: 1px solid #16261d;
+    }
+    .chart-box .gl {
+      position: absolute;
+      left: 0;
+      right: 0;
+      height: 1px;
+      background-color: #11201a;
+    }
+    .chart-bars {
+      position: absolute;
+      left: 0;
+      right: 0;
+      top: 0;
+      bottom: 0;
+    }
+    .disk-lines {
+      border-bottom: 0;
+      font-size: 14px;
+      color: #9fe3b5;
+      white-space: nowrap;
+    }
+    .dl-k {
+      display: inline-block;
+      width: 100px;
+      color: #5f8f72;
+    }
+    .dl-v {
+      color: #d4f8e0;
+      font-weight: bold;
+    }
+    .meter {
+      height: 16px;
+      margin-bottom: 6px;
+      font-size: 0;
+      white-space: nowrap;
+      overflow: hidden;
+    }
+    .seg {
+      display: inline-block;
+      width: 3.5%;
+      height: 16px;
+      margin-right: 0.5%;
+      background-color: #12201a;
+    }
+    .p-meta {
+      height: 20px;
+      line-height: 20px;
+      font-size: 13px;
+      color: #5f8f72;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .console.compact .p-head { height: 38px; line-height: 38px; }
+    .console.compact .p-val { font-size: 34px; line-height: 38px; }
+    .console.compact .meter { margin-bottom: 4px; }
+    .con-foot {
+      height: 30px;
+      line-height: 29px;
+      padding: 0 14px;
+      border-top: 1px solid #16261d;
+      font-size: 13px;
+      color: #9fe3b5;
+      white-space: nowrap;
+      overflow: hidden;
+    }
+    .cursor {
+      display: inline-block;
+      width: 8px;
+      height: 15px;
+      margin-left: 4px;
+      vertical-align: middle;
+      background-color: #4ade80;
+      -webkit-animation: blink 1s infinite;
+      animation: blink 1s infinite;
+    }
+    @-webkit-keyframes blink {
+      0% { opacity: 1; }
+      49% { opacity: 1; }
+      50% { opacity: 0; }
+      100% { opacity: 0; }
+    }
+    @keyframes blink {
+      0% { opacity: 1; }
+      49% { opacity: 1; }
+      50% { opacity: 0; }
+      100% { opacity: 0; }
+    }
+
+    /* Animação de troca de tela */
+    .view.slide-from-right {
+      -webkit-animation: slideInR 220ms ease-out;
+      animation: slideInR 220ms ease-out;
+    }
+    .view.slide-from-left {
+      -webkit-animation: slideInL 220ms ease-out;
+      animation: slideInL 220ms ease-out;
+    }
+    @-webkit-keyframes slideInR {
+      from { -webkit-transform: translateX(60px); opacity: 0; }
+      to { -webkit-transform: translateX(0); opacity: 1; }
+    }
+    @keyframes slideInR {
+      from { transform: translateX(60px); opacity: 0; }
+      to { transform: translateX(0); opacity: 1; }
+    }
+    @-webkit-keyframes slideInL {
+      from { -webkit-transform: translateX(-60px); opacity: 0; }
+      to { -webkit-transform: translateX(0); opacity: 1; }
+    }
+    @keyframes slideInL {
+      from { transform: translateX(-60px); opacity: 0; }
+      to { transform: translateX(0); opacity: 1; }
     }
 
     /* Tela dedicada de Mídia (Now Playing) */
@@ -459,38 +626,50 @@
       background-color: #151d2b;
       border: 2px solid #243249;
       border-radius: 12px;
-      padding: 18px 24px;
+      padding: 10px 20px;
       display: table;
+      table-layout: fixed;
       width: 100%;
-      margin-bottom: 10px;
+      margin-bottom: 8px;
     }
-    .weather-hero-left {
+    .wh-icon {
       display: table-cell;
       vertical-align: middle;
-      width: 55%;
+      text-align: center;
+      width: 22%;
+    }
+    .wh-icon svg {
+      display: block;
+      margin: 0 auto;
+    }
+    .wh-mid {
+      display: table-cell;
+      vertical-align: middle;
+      width: 38%;
     }
     .weather-hero-right {
       display: table-cell;
       vertical-align: middle;
       text-align: right;
-      width: 45%;
-      font-size: 17px;
+      width: 40%;
+      font-size: 15px;
       color: #b8c7dc;
-      line-height: 1.85;
+      line-height: 1.6;
     }
     .w-city {
-      font-size: 17px;
+      font-size: 15px;
       color: #93c5fd;
       font-weight: bold;
     }
     .w-temp-big {
-      font-size: 64px;
+      font-size: 54px;
       font-weight: bold;
       color: #ffffff;
-      margin: 6px 0;
+      margin: 2px 0;
+      line-height: 1.1;
     }
     .w-desc {
-      font-size: 22px;
+      font-size: 20px;
       color: #dbe6f5;
     }
     .forecast-row {
@@ -499,19 +678,21 @@
     }
     .forecast-cell {
       display: inline-block;
-      width: 25%;
-      padding: 5px;
+      width: 14.285%;
+      padding: 3px;
       vertical-align: top;
     }
     .forecast-card {
       background-color: #151d2b;
       border: 1px solid #25344d;
-      border-radius: 12px;
-      padding: 14px 10px;
+      border-radius: 10px;
+      padding: 6px 4px;
       text-align: center;
       font-size: 14px;
       display: table;
+      table-layout: fixed;
       width: 100%;
+      overflow: hidden;
     }
     .forecast-card-inner {
       display: table-cell;
@@ -519,23 +700,45 @@
       width: 100%;
     }
     .f-day {
-      font-size: 15px;
+      font-size: 13px;
       color: #94a7c2;
       font-weight: bold;
     }
     .f-icon {
-      font-size: 36px;
-      margin: 10px 0;
+      margin: 4px 0;
+    }
+    .f-icon svg {
+      display: block;
+      margin: 0 auto;
     }
     .f-temps {
       font-size: 20px;
       font-weight: bold;
       color: #ffffff;
     }
+    .f-min {
+      font-size: 14px;
+      font-weight: normal;
+      color: #7f93ad;
+    }
+    .f-rain {
+      font-size: 12px;
+      color: #60a5fa;
+      height: 16px;
+      line-height: 16px;
+    }
+    .f-rain svg {
+      display: inline-block;
+      vertical-align: middle;
+      margin-right: 2px;
+    }
     .f-desc {
-      font-size: 13px;
+      font-size: 11px;
       color: #8ea1ba;
-      margin-top: 6px;
+      margin-top: 2px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
     }
 
     /* Modo Relógio gigante */
@@ -586,8 +789,12 @@
       .top-center { width: 47%; }
       .top-right { width: 28%; }
       .deck-btn-wrap { width: 33.33%; }
-      .card-half { width: 100%; }
-      .forecast-cell { width: 50%; }
+      .con-grid { display: block; }
+      .con-row { display: block; }
+      .con-cell { display: block; width: 100%; }
+      .con-head-l { margin-right: 150px; }
+      .forecast-cell { width: 25%; }
+      .f-extra { display: none; }
       .standby-time { font-size: 68px; }
     }
   </style>
@@ -626,18 +833,18 @@
           <rect x="14" y="14" width="7" height="7" rx="1.5"></rect>
         </svg>
       </button>
-      <!-- Monitor -->
-      <button class="icon-btn" id="tabMonitor" title="Monitor" onclick="selectTab('monitor', true)">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-          <polyline points="22 12 18 12 15 21 9 3 6 12 2 12"></polyline>
-        </svg>
-      </button>
       <!-- Mídia -->
       <button class="icon-btn" id="tabMedia" title="Mídia" onclick="selectTab('media', true)">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
           <path d="M9 18V5l12-2v13"></path>
           <circle cx="6" cy="18" r="3"></circle>
           <circle cx="18" cy="16" r="3"></circle>
+        </svg>
+      </button>
+      <!-- Monitor -->
+      <button class="icon-btn" id="tabMonitor" title="Monitor" onclick="selectTab('monitor', true)">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <polyline points="22 12 18 12 15 21 9 3 6 12 2 12"></polyline>
         </svg>
       </button>
       <!-- Clima -->
@@ -740,7 +947,7 @@
           </button>
         </div>
 
-        <div class="footer-media-cell" onclick="selectTab('media', true)" style="cursor:pointer;">
+        <div class="footer-media-cell" onclick="openMediaFromFooter()" style="cursor:pointer;">
           <div class="mini-track" id="footerTrack">Nada em reprodução</div>
           <div class="mini-artist" id="footerArtist">Toque para abrir o player</div>
         </div>
@@ -751,39 +958,47 @@
 
     <!-- ABA 2: MONITOR DE HARDWARE -->
     <div class="view" id="viewMonitor">
-      <div class="cards-row">
-        <div class="card-half">
-          <div class="card"><div class="card-inner">
-            <div class="card-label">Processador (CPU)</div>
-            <div class="card-val" id="monCpu">--%</div>
-            <div class="bar-bg"><div class="bar-fill" id="barCpu"></div></div>
-            <div class="card-meta" id="monLoad">Load: -- · Uptime: --</div>
-          </div></div>
+      <div class="console" id="console">
+        <div class="con-head">
+          <div class="con-head-r" id="conUp">up -- · load --</div>
+          <div class="con-head-l"><span class="dot dot-r"></span><span class="dot dot-y"></span><span class="dot dot-g"></span><span id="conTitle">mac@mac — sysmon</span></div>
         </div>
-        <div class="card-half">
-          <div class="card"><div class="card-inner">
-            <div class="card-label">Temperatura do Mac</div>
-            <div class="card-val" id="monTemp">-- °C</div>
-            <div class="bar-bg"><div class="bar-fill" id="barTemp"></div></div>
-            <div class="card-meta" id="monTempSub">Máx CPU: -- · SSD: -- · Bateria: --</div>
-          </div></div>
+        <div class="con-body"><div class="con-grid">
+        <div class="con-row">
+        <div class="con-cell"><div class="panel">
+          <div class="p-head"><svg class="p-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="6" width="12" height="12" rx="1.5"></rect><rect x="9.5" y="9.5" width="5" height="5"></rect><line x1="9" y1="2" x2="9" y2="6"></line><line x1="15" y1="2" x2="15" y2="6"></line><line x1="9" y1="18" x2="9" y2="22"></line><line x1="15" y1="18" x2="15" y2="22"></line><line x1="2" y1="9" x2="6" y2="9"></line><line x1="2" y1="15" x2="6" y2="15"></line><line x1="18" y1="9" x2="22" y2="9"></line><line x1="18" y1="15" x2="22" y2="15"></line></svg><span class="p-lbl">CPU</span><span class="p-val" id="monCpu">--</span></div>
+          <div class="chart-box"><div class="gl" style="bottom:25%"></div><div class="gl" style="bottom:50%"></div><div class="gl" style="bottom:75%"></div><div class="chart-bars" id="barsCpu"></div></div>
+          <div class="meter" id="meterCpu"></div>
+          <div class="p-meta" id="monLoad">&gt; --</div>
+        </div></div>
+        <div class="con-cell"><div class="panel">
+          <div class="p-head"><svg class="p-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14 14.8V4a2 2 0 0 0-4 0v10.8a4 4 0 1 0 4 0z"></path><line x1="12" y1="9" x2="12" y2="16"></line></svg><span class="p-lbl">Temperatura</span><span class="p-val" id="monTemp">--</span></div>
+          <div class="chart-box"><div class="gl" style="bottom:25%"></div><div class="gl" style="bottom:50%"></div><div class="gl" style="bottom:75%"></div><div class="chart-bars" id="barsTemp"></div></div>
+          <div class="meter" id="meterTemp"></div>
+          <div class="p-meta" id="monTempSub">&gt; --</div>
+        </div></div>
         </div>
-        <div class="card-half">
-          <div class="card"><div class="card-inner">
-            <div class="card-label">Memória RAM</div>
-            <div class="card-val" id="monRam">--%</div>
-            <div class="bar-bg"><div class="bar-fill" id="barRam"></div></div>
-            <div class="card-meta" id="monRamSub">-- / -- GB em uso</div>
-          </div></div>
+        <div class="con-row">
+        <div class="con-cell"><div class="panel">
+          <div class="p-head"><svg class="p-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="7" width="20" height="9" rx="1.5"></rect><line x1="6" y1="10" x2="6" y2="13"></line><line x1="10" y1="10" x2="10" y2="13"></line><line x1="14" y1="10" x2="14" y2="13"></line><line x1="18" y1="10" x2="18" y2="13"></line><line x1="6" y1="16" x2="6" y2="19"></line><line x1="10" y1="16" x2="10" y2="19"></line><line x1="14" y1="16" x2="14" y2="19"></line><line x1="18" y1="16" x2="18" y2="19"></line></svg><span class="p-lbl">RAM</span><span class="p-val" id="monRam">--</span></div>
+          <div class="chart-box"><div class="gl" style="bottom:25%"></div><div class="gl" style="bottom:50%"></div><div class="gl" style="bottom:75%"></div><div class="chart-bars" id="barsRam"></div></div>
+          <div class="meter" id="meterRam"></div>
+          <div class="p-meta" id="monRamSub">&gt; --</div>
+        </div></div>
+        <div class="con-cell"><div class="panel">
+          <div class="p-head"><svg class="p-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><ellipse cx="12" cy="5.5" rx="8" ry="3"></ellipse><path d="M4 5.5v6.5c0 1.7 3.6 3 8 3s8-1.3 8-3V5.5"></path><path d="M4 12v6.5c0 1.7 3.6 3 8 3s8-1.3 8-3V12"></path></svg><span class="p-lbl">Disco</span><span class="p-val" id="monDisk">--</span></div>
+          <div class="chart-box disk-lines" id="diskLines">
+            <div><span class="dl-k">&gt; volume</span><span class="dl-v">/</span></div>
+            <div><span class="dl-k">&gt; usado</span><span class="dl-v" id="dkUsed">-- GB</span></div>
+            <div><span class="dl-k">&gt; livre</span><span class="dl-v" id="dkFree">-- GB</span></div>
+            <div><span class="dl-k">&gt; total</span><span class="dl-v" id="dkTotal">-- GB</span></div>
+          </div>
+          <div class="meter" id="meterDisk"></div>
+          <div class="p-meta" id="monDiskSub">&gt; --</div>
+        </div></div>
         </div>
-        <div class="card-half">
-          <div class="card"><div class="card-inner">
-            <div class="card-label">Armazenamento (SSD)</div>
-            <div class="card-val" id="monDisk">--%</div>
-            <div class="bar-bg"><div class="bar-fill" id="barDisk"></div></div>
-            <div class="card-meta" id="monDiskSub">-- / -- GB usados</div>
-          </div></div>
-        </div>
+        </div></div>
+        <div class="con-foot"><span id="conPrompt">mac@mac:~$</span> watch -n2 sysmon<span class="cursor"></span></div>
       </div>
     </div>
 
@@ -845,13 +1060,14 @@
     <!-- ABA 4: CLIMA LINDA-A-VELHA -->
     <div class="view" id="viewWeather">
       <div class="weather-hero" id="weatherHero">
-        <div class="weather-hero-left">
+        <div class="wh-icon" id="wIcon"></div>
+        <div class="wh-mid">
           <div class="w-city" id="wCity">Linda-a-Velha, Oeiras · Portugal</div>
           <div class="w-temp-big" id="wTemp">--°C</div>
           <div class="w-desc" id="wDesc">A carregar previsão...</div>
         </div>
         <div class="weather-hero-right" id="wDetails">
-          Sensação térmica: --°C<br>
+          Sensação: --°C<br>
           Umidade: --%<br>
           Vento: -- km/h
         </div>
@@ -879,11 +1095,20 @@
   <script>
     var DIAS = ["Dom", "Seg", "Ter", "Qua", "Qui", "Sex", "Sáb"];
     var MESES = ["Jan", "Fev", "Mar", "Abr", "Mai", "Jun", "Jul", "Ago", "Set", "Out", "Nov", "Dez"];
-    var TABS = ["deck", "monitor", "media", "weather", "clock"];
+    var TABS = ["deck", "media", "monitor", "weather", "clock"];
     var currentTab = "deck";
     var autoEnabled = false;
     var autoTimer = null;
     var buttonCount = 12;
+    var suppressClickUntil = 0;
+    var HIST_MAX = 48;
+    var histCpu = [];
+    var histTemp = [];
+    var histRam = [];
+    var chartW = 300;
+    var chartH = 90;
+    var heroIconSize = 110;
+    var fIconSize = 60;
 
     var SVG_PLAY = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="6 4 20 12 6 20 6 4"></polygon></svg>';
     var SVG_PAUSE = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="4" width="4" height="16"></rect><rect x="14" y="4" width="4" height="16"></rect></svg>';
@@ -928,12 +1153,36 @@
         badges[b].style.lineHeight = iconSize + "px";
       }
 
-      // 2. Monitor
-      var monRows = (winW <= 780) ? 4 : 2;
-      var cardH = Math.max(100, Math.floor(innerH / monRows) - 10);
-      var cards = document.getElementsByClassName("card");
-      for (var j = 0; j < cards.length; j++) {
-        cards[j].style.height = cardH + "px";
+      // 2. Monitor (console)
+      var con = document.getElementById("console");
+      var consoleH = innerH - 2;
+      var narrow = (winW <= 780);
+      if (con) {
+        con.style.height = consoleH + "px";
+        var bodyH = consoleH - 34 - 30;
+        var panelRows = narrow ? 4 : 2;
+        var panelH = Math.max(80, Math.floor((bodyH - 8) / panelRows) - 8);
+        var panels = document.getElementsByClassName("panel");
+        for (var j = 0; j < panels.length; j++) {
+          panels[j].style.height = panelH + "px";
+        }
+        var cH = panelH - 126;
+        var showChart = (cH >= 30);
+        con.className = showChart ? "console" : "console compact";
+        if (cH < 30) cH = 30;
+        var cellW = narrow ? (winW - 20 - 2 - 8) : Math.floor((winW - 20 - 2 - 8) / 2);
+        chartW = Math.max(100, cellW - 8 - 2 - 28);
+        chartH = cH;
+        var boxes = document.getElementsByClassName("chart-box");
+        for (var q = 0; q < boxes.length; q++) {
+          boxes[q].style.display = showChart ? "block" : "none";
+          boxes[q].style.height = cH + "px";
+        }
+        var dl = document.getElementById("diskLines");
+        if (dl) {
+          dl.style.lineHeight = Math.max(14, Math.floor(cH / 4)) + "px";
+        }
+        renderCharts();
       }
 
       // 3. Mídia
@@ -944,15 +1193,29 @@
 
       // 4. Clima
       var hero = document.getElementById("weatherHero");
-      var heroH = Math.max(150, Math.floor(innerH * 0.52));
+      var heroH = Math.max(120, Math.floor(innerH * 0.34));
       if (hero) {
         hero.style.height = heroH + "px";
       }
-      var forecastRows = (winW <= 780) ? 2 : 1;
-      var fH = Math.max(120, Math.floor((innerH - heroH - 12) / forecastRows) - 8);
+      heroIconSize = Math.max(48, Math.min(110, heroH - 28));
+      var wIcon = document.getElementById("wIcon");
+      if (wIcon && wIcon.firstChild && wIcon.firstChild.setAttribute) {
+        wIcon.firstChild.setAttribute("width", heroIconSize);
+        wIcon.firstChild.setAttribute("height", heroIconSize);
+      }
+      var fH = Math.max(90, Math.floor((innerH - heroH - 10) / 2) - 6);
+      fIconSize = Math.max(28, Math.min(76, Math.floor(fH * 0.42)));
       var fCards = document.getElementsByClassName("forecast-card");
       for (var k = 0; k < fCards.length; k++) {
         fCards[k].style.height = fH + "px";
+      }
+      var fIcons = document.getElementsByClassName("f-icon");
+      for (var fi = 0; fi < fIcons.length; fi++) {
+        var fsv = fIcons[fi].firstChild;
+        if (fsv && fsv.setAttribute) {
+          fsv.setAttribute("width", fIconSize);
+          fsv.setAttribute("height", fIconSize);
+        }
       }
 
       // 5. Relógio
@@ -975,9 +1238,18 @@
       document.getElementById("bigDate").innerHTML = dateStr;
     }
 
-    function selectTab(name, userClick) {
+    function selectTab(name, userClick, dir) {
       if (userClick && autoEnabled) {
         toggleAuto();
+      }
+      var prevTab = currentTab;
+      if (!dir && name !== prevTab) {
+        var oi = 0, ni = 0;
+        for (var t = 0; t < TABS.length; t++) {
+          if (TABS[t] === prevTab) oi = t;
+          if (TABS[t] === name) ni = t;
+        }
+        dir = (ni >= oi) ? "right" : "left";
       }
       currentTab = name;
       var views = {
@@ -994,13 +1266,92 @@
         weather: "tabWeather",
         clock: "tabClock"
       };
+      var animCls = "";
+      if (name !== prevTab && dir) {
+        animCls = (dir === "left") ? " slide-from-left" : " slide-from-right";
+      }
       for (var i = 0; i < TABS.length; i++) {
         var k = TABS[i];
-        document.getElementById(views[k]).className = (k === name) ? "view active" : "view";
+        var el = document.getElementById(views[k]);
+        if (k === name) {
+          if (name !== prevTab) {
+            el.className = "view active" + animCls;
+          }
+        } else {
+          el.className = "view";
+        }
         document.getElementById(tabs[k]).className = (k === name) ? "icon-btn active" : "icon-btn";
       }
       fitLayout();
     }
+
+    function swipeTab(delta) {
+      var idx = 0;
+      for (var i = 0; i < TABS.length; i++) {
+        if (TABS[i] === currentTab) { idx = i; break; }
+      }
+      var n = (idx + delta + TABS.length) % TABS.length;
+      selectTab(TABS[n], true, delta > 0 ? "right" : "left");
+    }
+
+    function openMediaFromFooter() {
+      if (new Date().getTime() < suppressClickUntil) return;
+      selectTab('media', true);
+    }
+
+    (function() {
+      var area = document.getElementById("mainArea");
+      var sx = 0, sy = 0, active = false, done = false, lastTouch = 0, mouseDown = false;
+
+      function begin(x, y) {
+        sx = x; sy = y; active = true; done = false;
+      }
+      function move(x, y, e) {
+        if (!active || done) return;
+        var dx = x - sx, dy = y - sy;
+        var adx = Math.abs(dx), ady = Math.abs(dy);
+        if (adx > 12 && adx > ady && e && e.preventDefault) {
+          e.preventDefault();
+        }
+        if (adx > 70 && adx > 1.5 * ady) {
+          done = true;
+          suppressClickUntil = new Date().getTime() + 500;
+          swipeTab(dx < 0 ? 1 : -1);
+        }
+      }
+      function end() {
+        active = false;
+      }
+
+      area.addEventListener("touchstart", function(e) {
+        lastTouch = new Date().getTime();
+        if (e.touches && e.touches.length === 1) {
+          begin(e.touches[0].clientX, e.touches[0].clientY);
+        } else {
+          active = false;
+        }
+      }, false);
+      area.addEventListener("touchmove", function(e) {
+        lastTouch = new Date().getTime();
+        if (e.touches && e.touches.length === 1) {
+          move(e.touches[0].clientX, e.touches[0].clientY, e);
+        }
+      }, false);
+      area.addEventListener("touchend", function() { lastTouch = new Date().getTime(); end(); }, false);
+      area.addEventListener("touchcancel", function() { lastTouch = new Date().getTime(); end(); }, false);
+
+      area.addEventListener("mousedown", function(e) {
+        if (new Date().getTime() - lastTouch < 800) return;
+        mouseDown = true;
+        begin(e.clientX, e.clientY);
+      }, false);
+      area.addEventListener("mousemove", function(e) {
+        if (!mouseDown) return;
+        move(e.clientX, e.clientY, e);
+      }, false);
+      area.addEventListener("mouseup", function() { mouseDown = false; end(); }, false);
+      area.addEventListener("mouseleave", function() { mouseDown = false; end(); }, false);
+    })();
 
     function toggleAuto() {
       autoEnabled = !autoEnabled;
@@ -1013,7 +1364,7 @@
             if (TABS[i] === currentTab) { idx = i; break; }
           }
           var next = TABS[(idx + 1) % TABS.length];
-          selectTab(next, false);
+          selectTab(next, false, "right");
         }, 7000);
       } else {
         btn.className = "icon-btn";
@@ -1090,15 +1441,73 @@
       xhr.send(JSON.stringify(payload));
     }
 
-    function setBarColor(el, pct) {
-      var color = "#10b981";
-      if (pct >= 80) color = "#ef4444";
-      else if (pct >= 55) color = "#f59e0b";
-      el.style.width = Math.max(0, Math.min(100, pct)) + "%";
-      el.style.backgroundColor = color;
+    function levelColor(v, warn, crit) {
+      if (v >= crit) return "#f87171";
+      if (v >= warn) return "#fbbf24";
+      return "#4ade80";
+    }
+
+    function levelGlow(v, warn, crit) {
+      if (v >= crit) return "rgba(248,113,113,0.45)";
+      if (v >= warn) return "rgba(251,191,36,0.45)";
+      return "rgba(74,222,128,0.45)";
+    }
+
+    function setConVal(id, text, v, warn, crit) {
+      var el = document.getElementById(id);
+      if (!el) return;
+      el.innerHTML = text;
+      el.style.color = levelColor(v, warn, crit);
+      el.style.textShadow = "0 0 8px " + levelGlow(v, warn, crit);
+    }
+
+    function setMeter(id, pct) {
+      var el = document.getElementById(id);
+      if (!el) return;
+      var p = Math.max(0, Math.min(100, pct));
+      var lit = Math.round(p / 100 * 24);
+      var h = "";
+      for (var i = 0; i < 24; i++) {
+        var color = "#12201a";
+        if (i < lit) {
+          var pos = (i / 24) * 100;
+          color = pos < 55 ? "#4ade80" : (pos < 80 ? "#fbbf24" : "#f87171");
+        }
+        h += '<span class="seg" style="background-color:' + color + ';"></span>';
+      }
+      el.innerHTML = h;
+    }
+
+    function pushHist(arr, v) {
+      arr.push(v);
+      while (arr.length > HIST_MAX) arr.shift();
+    }
+
+    function renderChart(id, arr, warn, crit) {
+      var box = document.getElementById(id);
+      if (!box) return;
+      var h = "";
+      var n = arr.length;
+      for (var i = 0; i < n; i++) {
+        var slot = HIST_MAX - n + i;
+        var x1 = Math.floor(slot * chartW / HIST_MAX);
+        var x2 = Math.floor((slot + 1) * chartW / HIST_MAX);
+        var w = Math.max(1, x2 - x1 - 1);
+        var v = Math.max(0, Math.min(100, arr[i]));
+        var bh = v > 0 ? Math.max(2, Math.round(v / 100 * chartH)) : 1;
+        h += '<div style="position:absolute;bottom:0;left:' + x1 + 'px;width:' + w + 'px;height:' + bh + 'px;background-color:' + levelColor(v, warn, crit) + ';"></div>';
+      }
+      box.innerHTML = h;
+    }
+
+    function renderCharts() {
+      renderChart("barsCpu", histCpu, 55, 80);
+      renderChart("barsTemp", histTemp, 70, 85);
+      renderChart("barsRam", histRam, 55, 80);
     }
 
     function triggerAction(id, el) {
+      if (new Date().getTime() < suppressClickUntil) return;
       if (el) {
         el.className = el.className + " pressed";
       }
@@ -1160,31 +1569,48 @@
         var ram = m.ram || { pct: 0, used_gb: 0, total_gb: 0 };
         var disk = m.disk || { pct: 0, used_gb: 0, total_gb: 0 };
         var temps = m.temps || {};
-        var tempTxt = (temps.cpu_c !== null && temps.cpu_c !== undefined) ? (temps.cpu_c + "°C") : "N/D";
+        var hasTemp = (temps.cpu_c !== null && temps.cpu_c !== undefined);
+        var tempTxt = hasTemp ? (temps.cpu_c + "°C") : "N/D";
+        var host = m.hostname || "mac";
+        var load = m.load || "-";
+        var upt = m.uptime || "-";
 
         document.getElementById("pillTemp").innerHTML = tempTxt;
         document.getElementById("pillCpu").innerHTML = cpu + "%";
         document.getElementById("pillRam").innerHTML = ram.pct + "%";
 
-        document.getElementById("monCpu").innerHTML = cpu + "%";
-        setBarColor(document.getElementById("barCpu"), cpu);
-        document.getElementById("monLoad").innerHTML = "Load: " + (m.load || "-") + " · Uptime: " + (m.uptime || "-");
+        document.getElementById("conTitle").innerHTML = "mac@" + host + " — sysmon";
+        document.getElementById("conUp").innerHTML = "up " + upt + " · load " + load;
+        document.getElementById("conPrompt").innerHTML = "mac@" + host + ":~$";
 
-        document.getElementById("monTemp").innerHTML = tempTxt;
-        var tempPct = (temps.cpu_c !== null && temps.cpu_c !== undefined) ? Math.min(100, (temps.cpu_c / 100) * 100) : 0;
-        setBarColor(document.getElementById("barTemp"), tempPct);
+        setConVal("monCpu", cpu + "%", cpu, 55, 80);
+        setMeter("meterCpu", cpu);
+        document.getElementById("monLoad").innerHTML = "&gt; load " + load + " · up " + upt;
+
+        var tv = hasTemp ? temps.cpu_c : 0;
+        setConVal("monTemp", tempTxt, tv, 70, 85);
+        setMeter("meterTemp", tv);
         var maxStr = (temps.cpu_max_c !== null && temps.cpu_max_c !== undefined) ? (temps.cpu_max_c + "°C") : "N/D";
         var ssdStr = (temps.ssd_c !== null && temps.ssd_c !== undefined) ? (temps.ssd_c + "°C") : "N/D";
         var batStr = (temps.battery_c !== null && temps.battery_c !== undefined) ? (temps.battery_c + "°C") : "N/D";
-        document.getElementById("monTempSub").innerHTML = "Máx CPU: " + maxStr + " · SSD: " + ssdStr + " · Bateria: " + batStr;
+        document.getElementById("monTempSub").innerHTML = "&gt; máx " + maxStr + " · ssd " + ssdStr + " · bat " + batStr;
 
-        document.getElementById("monRam").innerHTML = ram.pct + "%";
-        setBarColor(document.getElementById("barRam"), ram.pct);
-        document.getElementById("monRamSub").innerHTML = ram.used_gb + " / " + ram.total_gb + " GB em uso";
+        setConVal("monRam", ram.pct + "%", ram.pct, 55, 80);
+        setMeter("meterRam", ram.pct);
+        document.getElementById("monRamSub").innerHTML = "&gt; " + ram.used_gb + " / " + ram.total_gb + " GB em uso";
 
-        document.getElementById("monDisk").innerHTML = disk.pct + "%";
-        setBarColor(document.getElementById("barDisk"), disk.pct);
-        document.getElementById("monDiskSub").innerHTML = disk.used_gb + " / " + disk.total_gb + " GB usados";
+        setConVal("monDisk", disk.pct + "%", disk.pct, 55, 80);
+        setMeter("meterDisk", disk.pct);
+        document.getElementById("monDiskSub").innerHTML = "&gt; " + disk.used_gb + " / " + disk.total_gb + " GB usados";
+        var free = Math.max(0, Math.round((disk.total_gb - disk.used_gb) * 10) / 10);
+        document.getElementById("dkUsed").innerHTML = disk.used_gb + " GB";
+        document.getElementById("dkFree").innerHTML = free + " GB";
+        document.getElementById("dkTotal").innerHTML = disk.total_gb + " GB";
+
+        pushHist(histCpu, cpu);
+        pushHist(histTemp, tv);
+        pushHist(histRam, ram.pct);
+        renderCharts();
 
         document.getElementById("standbyCpu").innerHTML = "CPU: " + cpu + "%";
         document.getElementById("standbyTemp").innerHTML = "Temp: " + tempTxt;
@@ -1226,10 +1652,65 @@
       var p = isoDate.split("-");
       if (p.length === 3) {
         var d = new Date(parseInt(p[0], 10), parseInt(p[1], 10) - 1, parseInt(p[2], 10));
-        return DIAS[d.getDay()] + " " + p[2] + "/" + p[1];
+        return DIAS[d.getDay()] + " " + p[2];
       }
       return isoDate;
     }
+
+    function wxCloud(fill, tr) {
+      return '<g fill="' + fill + '"' + (tr ? ' transform="' + tr + '"' : '') + '>' +
+        '<circle cx="20" cy="36" r="10"></circle>' +
+        '<circle cx="32" cy="28" r="13"></circle>' +
+        '<circle cx="45" cy="35" r="11"></circle>' +
+        '<rect x="20" y="34" width="25" height="12"></rect></g>';
+    }
+
+    function wxSun(cx, cy) {
+      var g = '<circle cx="' + cx + '" cy="' + cy + '" r="12" fill="#fbbf24"></circle>';
+      for (var i = 0; i < 8; i++) {
+        var a = i * Math.PI / 4;
+        var c = Math.cos(a), sn = Math.sin(a);
+        g += '<line x1="' + (cx + c * 18).toFixed(1) + '" y1="' + (cy + sn * 18).toFixed(1) +
+          '" x2="' + (cx + c * 25).toFixed(1) + '" y2="' + (cy + sn * 25).toFixed(1) +
+          '" stroke="#fbbf24" stroke-width="4" stroke-linecap="round"></line>';
+      }
+      return g;
+    }
+
+    function wxSvg(code, size) {
+      var body = "";
+      var up = "translate(0,-8)";
+      if (code === 0 || code === 1) {
+        body = wxSun(32, 32);
+      } else if (code === 2) {
+        body = '<g transform="translate(3,3) scale(0.6)">' + wxSun(32, 32) + '</g>' +
+          wxCloud("#cbd5e1", "translate(14,16) scale(0.72)");
+      } else if (code === 45 || code === 48) {
+        body = wxCloud("#cbd5e1", up) +
+          '<g stroke="#94a3b8" stroke-width="3" stroke-linecap="round">' +
+          '<line x1="14" y1="44" x2="50" y2="44"></line>' +
+          '<line x1="18" y1="50" x2="46" y2="50"></line>' +
+          '<line x1="14" y1="56" x2="50" y2="56"></line></g>';
+      } else if ((code >= 51 && code <= 67) || (code >= 80 && code <= 82)) {
+        body = wxCloud("#94a3b8", up) +
+          '<g stroke="#60a5fa" stroke-width="4" stroke-linecap="round">' +
+          '<line x1="23" y1="44" x2="19" y2="54"></line>' +
+          '<line x1="33" y1="44" x2="29" y2="54"></line>' +
+          '<line x1="43" y1="44" x2="39" y2="54"></line></g>';
+      } else if ((code >= 71 && code <= 77) || code === 85 || code === 86) {
+        body = wxCloud("#94a3b8", up) +
+          '<g fill="#ffffff"><circle cx="22" cy="48" r="3"></circle><circle cx="32" cy="55" r="3"></circle>' +
+          '<circle cx="42" cy="48" r="3"></circle><circle cx="27" cy="58" r="2"></circle></g>';
+      } else if (code >= 95 && code <= 99) {
+        body = wxCloud("#64748b", up) +
+          '<polygon points="34,36 23,51 31,51 27,62 41,44 33,44 38,36" fill="#fbbf24"></polygon>';
+      } else {
+        body = wxCloud("#cbd5e1", "");
+      }
+      return '<svg viewBox="0 0 64 64" width="' + size + '" height="' + size + '" xmlns="http://www.w3.org/2000/svg">' + body + '</svg>';
+    }
+
+    var SVG_DROP = '<svg viewBox="0 0 24 24" width="11" height="13"><path d="M12 2C12 2 5 10 5 15a7 7 0 0 0 14 0C19 10 12 2 12 2z" fill="#60a5fa"></path></svg>';
 
     function refreshWeather() {
       xhrGet("/api/weather", function(err, w) {
@@ -1238,26 +1719,40 @@
           return;
         }
         var c = w.current;
+        var days = w.daily || [];
+        var today = days.length ? days[0] : null;
         document.getElementById("standbyWeather").innerHTML = "Linda-a-Velha: " + c.icon + " " + c.temp_c + "°C";
 
         document.getElementById("wCity").innerHTML = w.location + " · Portugal";
-        document.getElementById("wTemp").innerHTML = c.icon + " " + c.temp_c + "°C";
+        document.getElementById("wIcon").innerHTML = wxSvg(c.code, heroIconSize);
+        document.getElementById("wTemp").innerHTML = c.temp_c + "°C";
         document.getElementById("wDesc").innerHTML = c.desc;
-        document.getElementById("wDetails").innerHTML =
-          "Sensação térmica: <b>" + c.feels_c + "°C</b><br>" +
-          "Umidade relativa: <b>" + c.humidity + "%</b><br>" +
+        var det =
+          "Sensação: <b>" + c.feels_c + "°C</b><br>" +
+          "Umidade: <b>" + c.humidity + "%</b><br>" +
           "Vento: <b>" + c.wind_kmh + " km/h</b>";
+        if (today) {
+          det += "<br>Hoje: <b>" + today.min_c + "° / " + today.max_c + "°</b>";
+          if (today.precip_pct !== null && today.precip_pct !== undefined) {
+            det += "<br>Chuva: <b>" + today.precip_pct + "%</b>";
+          }
+        }
+        document.getElementById("wDetails").innerHTML = det;
 
         var row = document.getElementById("forecastRow");
         var fhtml = "";
-        var days = w.daily || [];
-        for (var i = 0; i < days.length; i++) {
+        for (var i = 0; i < days.length && i < 14; i++) {
           var d = days[i];
-          fhtml += '<div class="forecast-cell">' +
+          var rain = "";
+          if (d.precip_pct !== null && d.precip_pct !== undefined) {
+            rain = SVG_DROP + d.precip_pct + "%";
+          }
+          fhtml += '<div class="forecast-cell' + (i >= 8 ? ' f-extra' : '') + '">' +
             '<div class="forecast-card"><div class="forecast-card-inner">' +
               '<div class="f-day">' + formatDayLabel(d.date, i) + '</div>' +
-              '<div class="f-icon">' + d.icon + '</div>' +
-              '<div class="f-temps">' + d.min_c + '° / ' + d.max_c + '°</div>' +
+              '<div class="f-icon">' + wxSvg(d.code, fIconSize).replace("<svg ", '<svg class="f-svg" ') + '</div>' +
+              '<div class="f-temps">' + d.max_c + '° <span class="f-min">' + d.min_c + '°</span></div>' +
+              '<div class="f-rain">' + rain + '</div>' +
               '<div class="f-desc">' + d.desc + '</div>' +
             '</div></div>' +
           '</div>';
