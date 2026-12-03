@@ -573,6 +573,73 @@ def _browser_list_script(app):
     )
 
 
+_CHROME_EXE = "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"
+_CHROME_AUTOMATION_FLAGS = ("--headless", "--remote-debugging", "--enable-automation", "--user-data-dir", "--test-type")
+
+
+def _chrome_user_pid():
+    """PID do Chrome do utilizador. Ignora instâncias de automação (Playwright, Puppeteer,
+    etc.), que partilham o nome "Google Chrome" e confundem o AppleScript."""
+    try:
+        res = subprocess.run(["ps", "-ax", "-o", "pid=,command="], capture_output=True, text=True, timeout=2)
+    except Exception:
+        return None
+    best = None
+    for line in res.stdout.splitlines():
+        line = line.strip()
+        pid, _, cmd = line.partition(" ")
+        cmd = cmd.strip()
+        if not cmd.startswith(_CHROME_EXE):
+            continue
+        rest = cmd[len(_CHROME_EXE):]
+        if rest and not rest.startswith(" "):
+            continue  # "Google Chrome Helper" e afins
+        if any(f in rest for f in _CHROME_AUTOMATION_FLAGS):
+            continue
+        try:
+            pid = int(pid)
+        except ValueError:
+            continue
+        if best is None or pid < best:
+            best = pid
+    return best
+
+
+def _chrome_list_jxa(pid):
+    """JXA que lista as abas de média do Chrome `pid` no mesmo formato do AppleScript."""
+    pats = [n for n, _s, _k, _h in MEDIA_SITES]
+    return (
+        "(function(){\n"
+        "var FS=%s, RS=%s, PATS=%s, JS=%s;\n"
+        "var c=Application(%d); var out='';\n"
+        "var ws=c.windows();\n"
+        "for (var wi=0; wi<ws.length; wi++) {\n"
+        "  var w=ws[wi]; var urls=w.tabs.url(); var ttls=w.tabs.title();\n"
+        "  for (var ti=0; ti<urls.length; ti++) {\n"
+        "    var u=urls[ti];\n"
+        "    if (!u || u.indexOf('http')!==0) continue;\n"
+        "    var hit=false; for (var k=0;k<PATS.length;k++){ if(u.indexOf(PATS[k])>=0){hit=true;break;} }\n"
+        "    if (!hit) continue;\n"
+        "    var r='';\n"
+        "    try { r=w.tabs[ti].execute({javascript: JS}); if (r===null||r===undefined) r=''; }\n"
+        "    catch(e) { r='ERR:'+e.message; }\n"
+        "    out += (wi+1)+FS+(ti+1)+FS+u+FS+ttls[ti]+FS+r+RS;\n"
+        "  }\n"
+        "}\n"
+        "return out;\n"
+        "})()"
+    ) % (json.dumps(FIELD_SEP), json.dumps(REC_SEP), json.dumps(pats), json.dumps(_MEDIA_PROBE_JS), pid)
+
+
+def _run_jxa(src, timeout=3):
+    try:
+        res = subprocess.run(["osascript", "-l", "JavaScript", "-e", src],
+                             capture_output=True, text=True, timeout=timeout)
+        return res.returncode, res.stdout.strip(), res.stderr.strip()
+    except Exception as e:
+        return 1, "", str(e)
+
+
 def _parse_browser_output(app, out):
     """Interpreta a saída do script; devolve (lista de candidatos, js_disabled)."""
     cands = []
@@ -637,8 +704,18 @@ def _parse_browser_output(app, out):
 
 def _read_browser(app):
     """Lê as abas de média de um browser. Devolve (melhor candidato | None, js_disabled)."""
-    out = _run_osascript(_browser_list_script(app), timeout=3)
+    pid = None
+    if app == "Google Chrome":
+        pid = _chrome_user_pid()
+        if pid is None:
+            return None, False
+        _rc, out, _err = _run_jxa(_chrome_list_jxa(pid), timeout=3)
+    else:
+        out = _run_osascript(_browser_list_script(app), timeout=3)
     cands, js_disabled = _parse_browser_output(app, out)
+    if pid is not None:
+        for c in cands:
+            c["target"]["pid"] = pid
     if not cands:
         return None, js_disabled
 
@@ -767,6 +844,23 @@ def _media_action_script(target, key):
     return None
 
 
+def _chrome_action_jxa(target, key):
+    """JXA para controlar a aba do Chrome `target` (pelo PID); None se não suportado."""
+    js = _media_control_js(target.get("site", ""), key)
+    pid = target.get("pid") or _chrome_user_pid()
+    if js is None or not pid or not target.get("window") or not target.get("tab"):
+        return None
+    return (
+        "(function(){\n"
+        "var t=Application(%d).windows[%d].tabs[%d];\n"
+        "if (String(t.url()).indexOf(%s) < 0) return 'moved';\n"
+        "t.execute({javascript: %s});\n"
+        "return 'ok';\n"
+        "})()"
+    ) % (int(pid), int(target["window"]) - 1, int(target["tab"]) - 1,
+         json.dumps(target.get("host", "")), json.dumps(js))
+
+
 def _osascript_raw(script, timeout=3):
     try:
         res = subprocess.run(["osascript", "-e", script], capture_output=True, text=True, timeout=timeout)
@@ -784,6 +878,12 @@ def media_control(key, media=None):
     app = target.get("app")
     if app in ("Google Chrome", "Safari") and media.get("js_disabled"):
         return False
+    if app == "Google Chrome":
+        src = _chrome_action_jxa(target, key)
+        if not src:
+            return False
+        rc, out, _err = _run_jxa(src)
+        return rc == 0 and out == "ok"
     script = _media_action_script(target, key)
     if not script:
         return False
