@@ -891,8 +891,11 @@ class TelemetryCache:
         url = (
             f"https://api.open-meteo.com/v1/forecast?"
             f"latitude={lat}&longitude={lon}"
-            f"&current=temperature_2m,relative_humidity_2m,apparent_temperature,weather_code,wind_speed_10m"
+            f"&current=temperature_2m,relative_humidity_2m,apparent_temperature,weather_code,wind_speed_10m,wind_direction_10m"
             f"&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max"
+            f",wind_speed_10m_max,wind_gusts_10m_max,wind_direction_10m_dominant"
+            f",apparent_temperature_max,apparent_temperature_min,relative_humidity_2m_mean"
+            f",precipitation_sum,uv_index_max,sunrise,sunset"
             f"&timezone=Europe%2FLisbon&forecast_days=14"
         )
         try:
@@ -953,6 +956,34 @@ def _wmo_info(code):
     return _WMO_MAP.get(code, ("Variável", "\u2601"))
 
 
+_COMPASS_PT = ["N", "NNE", "NE", "ENE", "E", "ESE", "SE", "SSE",
+               "S", "SSO", "SO", "OSO", "O", "ONO", "NO", "NNO"]
+
+
+def _compass_pt(deg):
+    if deg is None:
+        return None
+    try:
+        return _COMPASS_PT[int((float(deg) % 360) / 22.5 + 0.5) % 16]
+    except (TypeError, ValueError):
+        return None
+
+
+def _hhmm(v):
+    if not v or not isinstance(v, str):
+        return None
+    return v.split("T")[-1][:5]
+
+
+def _fmt_weather_day_val(arr, idx, nd=None):
+    if idx >= len(arr) or arr[idx] is None:
+        return None
+    v = arr[idx]
+    if nd is None:
+        return int(round(v))
+    return round(v, nd)
+
+
 def _format_weather(raw, label):
     cur = raw.get("current", {})
     daily = raw.get("daily", {})
@@ -965,6 +996,10 @@ def _format_weather(raw, label):
     tmax = daily.get("temperature_2m_max", [])
     tmin = daily.get("temperature_2m_min", [])
     pprob = daily.get("precipitation_probability_max", [])
+    g = lambda k: daily.get(k, [])
+    wmax, gust, wdir = g("wind_speed_10m_max"), g("wind_gusts_10m_max"), g("wind_direction_10m_dominant")
+    fmax, fmin, hum = g("apparent_temperature_max"), g("apparent_temperature_min"), g("relative_humidity_2m_mean")
+    psum, uvm, srs, sst = g("precipitation_sum"), g("uv_index_max"), g("sunrise"), g("sunset")
     for idx in range(min(14, len(dates))):
         d_code = codes[idx] if idx < len(codes) else 0
         d_desc, d_icon = _wmo_info(d_code)
@@ -976,6 +1011,16 @@ def _format_weather(raw, label):
             "max_c": round(tmax[idx], 1) if idx < len(tmax) else None,
             "min_c": round(tmin[idx], 1) if idx < len(tmin) else None,
             "precip_pct": int(pprob[idx]) if idx < len(pprob) and pprob[idx] is not None else None,
+            "wind_kmh": _fmt_weather_day_val(wmax, idx),
+            "gust_kmh": _fmt_weather_day_val(gust, idx),
+            "wind_dir": _compass_pt(wdir[idx]) if idx < len(wdir) else None,
+            "feels_max_c": _fmt_weather_day_val(fmax, idx, 1),
+            "feels_min_c": _fmt_weather_day_val(fmin, idx, 1),
+            "humidity": _fmt_weather_day_val(hum, idx),
+            "precip_mm": _fmt_weather_day_val(psum, idx, 1),
+            "uv": _fmt_weather_day_val(uvm, idx, 1),
+            "sunrise": _hhmm(srs[idx]) if idx < len(srs) else None,
+            "sunset": _hhmm(sst[idx]) if idx < len(sst) else None,
         })
 
     return {
@@ -986,6 +1031,7 @@ def _format_weather(raw, label):
             "feels_c": round(cur.get("apparent_temperature", 0), 1),
             "humidity": cur.get("relative_humidity_2m"),
             "wind_kmh": round(cur.get("wind_speed_10m", 0), 0),
+            "wind_dir": _compass_pt(cur.get("wind_direction_10m")),
             "code": cur_code,
             "desc": desc,
             "icon": icon,
