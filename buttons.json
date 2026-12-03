@@ -5,7 +5,8 @@
     "latitude": 38.7117,
     "longitude": -9.2422
   },
-  "pages": ["deck", "media", "monitor", "weather", "clock"],
+  "pages": ["deck", "media", "outlook", "monitor", "weather", "clock"],
+  "outlook_allowed_ips": [],
   "buttons": [
     {
       "id": "vscode",

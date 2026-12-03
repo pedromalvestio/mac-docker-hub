@@ -70,3 +70,26 @@ O menu mostra:
 - **Parar/Iniciar servidor**, **Reiniciar servidor** e **Sair**.
 
 > Atenção: o app usa a mesma porta do `./start.sh` (8765 por padrão). Rode apenas um dos dois por vez.
+
+## Alertas do Outlook
+
+O novo Outlook para Mac não pode ser automatizado e a Microsoft Graph pode estar bloqueada pela sua organização. Por isso o Deck lê a **base de notificações do macOS** (`~/Library/Group Containers/group.com.apple.usernoted/db2/db`) e mostra o que o Outlook notificou:
+
+- Página **Outlook** (ícone de envelope no topo, com contador de não vistos): reuniões à esquerda, e-mails à direita.
+- **Banners** sobre qualquer página quando chega um alerta novo (8 s; toque para abrir a página Outlook, × para fechar).
+- Linha `Outlook: N novos` no menu da barra de menus.
+
+Requisitos:
+
+1. Dê **Acesso total ao disco** ao Mac Tablet Deck: Ajustes do Sistema › Privacidade e Segurança › Acesso total ao disco › ative "Mac Tablet Deck" e reabra o app. Sem isso a página mostra o aviso de permissão (use "Diagnóstico Outlook" no menu para testar).
+2. As **notificações do Outlook** têm de estar ativas (Ajustes › Notificações › Microsoft Outlook) com banners/alertas e pré-visualização do texto.
+
+Limitações:
+
+- Só aparece o que o Outlook notificou; não há agenda completa nem caixa de entrada.
+- A distinção reunião/e-mail é uma heurística pela categoria da notificação (`category` fica guardada em cada alerta).
+- O histórico (últimos 50 alertas) fica em `outlook_history.json`, ao lado do `buttons.json`.
+
+Restringir a um aparelho: em `buttons.json` defina `"outlook_allowed_ips": ["192.168.1.50"]`. Se a lista não estiver vazia, os outros IPs recebem 403 ("Este aparelho não está autorizado"); o Mac (127.0.0.1) é sempre permitido. O IP do aparelho aparece na página Outlook quando não autorizado e no campo `client_ip` de `/api/outlook`.
+
+Privacidade: o texto das notificações só é lido localmente, guardado em `outlook_history.json` e enviado apenas para os aparelhos da sua rede que abrirem o Deck (ou os autorizados). O diagnóstico nunca grava o conteúdo das mensagens.

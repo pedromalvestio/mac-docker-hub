@@ -21,6 +21,8 @@ from collections import OrderedDict
 from http import HTTPStatus
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
+import outlook_notifs
+
 BASE_DIR = (sys._MEIPASS if getattr(sys, "frozen", False) and hasattr(sys, "_MEIPASS")
             else os.path.dirname(os.path.abspath(__file__)))
 STATIC_DIR = os.path.join(BASE_DIR, "static")
@@ -1148,6 +1150,7 @@ def pomodoro_alert(phase, next_phase):
 
 
 TELEMETRY = TelemetryCache()
+OUTLOOK = outlook_notifs.OutlookWatcher(os.path.dirname(CONFIG_PATH))
 
 
 class DeckHandler(BaseHTTPRequestHandler):
@@ -1174,8 +1177,46 @@ class DeckHandler(BaseHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(body)
 
+    def _outlook_allowed(self):
+        ip = self.client_address[0]
+        if ip in ("127.0.0.1", "::1"):
+            return True
+        try:
+            allowed = load_config().get("outlook_allowed_ips") or []
+        except Exception:
+            allowed = []
+        if not allowed or ip in allowed:
+            return True
+        self._send_json({"ok": False, "error": "Este aparelho não está autorizado",
+                         "client_ip": ip}, status=HTTPStatus.FORBIDDEN)
+        return False
+
+    def _outlook_get(self):
+        if not self._outlook_allowed():
+            return
+        qs = urllib.parse.parse_qs(urllib.parse.urlparse(self.path).query)
+        try:
+            since = int((qs.get("since") or ["0"])[0])
+        except ValueError:
+            since = 0
+        st = OUTLOOK.status()
+        status = {"ok": bool(st.get("ok")), "last_check": st.get("last_check")}
+        if st.get("error"):
+            status["error"] = st["error"]
+        self._send_json({
+            "ok": True, "status": status,
+            "alerts": OUTLOOK.alerts(),
+            "new": OUTLOOK.new_since(since) if since > 0 else [],
+            "max_id": OUTLOOK.max_id(), "unseen": OUTLOOK.unseen(),
+            "seen_id": OUTLOOK.seen_id(),
+            "client_ip": self.client_address[0],
+        })
+
     def do_GET(self):
         path = self.path.split("?")[0]
+        if path == "/api/outlook":
+            self._outlook_get()
+            return
         if path == "/" or path == "/index.html":
             self._send_file(os.path.join(STATIC_DIR, "index.html"), "text/html; charset=utf-8")
         elif path.startswith("/icons/") and path.endswith(".png"):
@@ -1211,7 +1252,7 @@ class DeckHandler(BaseHTTPRequestHandler):
 
     def do_POST(self):
         path = self.path.split("?")[0]
-        if path not in ("/api/action", "/api/pomodoro_alert"):
+        if path not in ("/api/action", "/api/pomodoro_alert", "/api/outlook/seen", "/api/outlook/open"):
             self.send_error(HTTPStatus.NOT_FOUND, "Not found")
             return
         length = int(self.headers.get("Content-Length", "0"))
@@ -1220,6 +1261,20 @@ class DeckHandler(BaseHTTPRequestHandler):
             data = json.loads(raw.decode("utf-8"))
         except Exception:
             self._send_json({"ok": False, "message": "JSON inválido"}, status=HTTPStatus.BAD_REQUEST)
+            return
+
+        if path.startswith("/api/outlook/"):
+            if not self._outlook_allowed():
+                return
+            if path == "/api/outlook/seen":
+                OUTLOOK.mark_seen(data.get("up_to"))
+                self._send_json({"ok": True, "unseen": OUTLOOK.unseen()})
+            else:
+                try:
+                    subprocess.Popen(["open", "-a", "Microsoft Outlook"])
+                    self._send_json({"ok": True})
+                except Exception as exc:
+                    self._send_json({"ok": False, "error": str(exc)})
             return
 
         if path == "/api/pomodoro_alert":
@@ -1267,6 +1322,7 @@ def start_server(port=None, host="0.0.0.0"):
                 msg = f"Não foi possível iniciar o servidor na porta {port}: {exc.strerror or exc}"
             return {"ok": False, "error": msg}
         TELEMETRY.start()
+        OUTLOOK.start()
         ensure_temp_binary()
         ensure_media_binary()
         thread = threading.Thread(target=httpd.serve_forever, name="deck-http", daemon=True)
@@ -1308,6 +1364,8 @@ def get_status():
             "cpu_temp_c": (m.get("temps") or {}).get("cpu_c"),
             "ram_pct": (m.get("ram") or {}).get("pct"),
         },
+        "outlook": {"status": OUTLOOK.status(), "unseen": OUTLOOK.unseen(),
+                    "count": len(OUTLOOK.alerts())},
     }
 
 

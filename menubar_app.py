@@ -7,6 +7,7 @@ import webbrowser
 import rumps
 from AppKit import NSApplication, NSPasteboard, NSPasteboardTypeString
 
+import outlook_notifs
 import server
 
 
@@ -38,15 +39,17 @@ class DeckMenuBarApp(rumps.App):
         self.status_item = rumps.MenuItem("○ Parado")
         self.url_item = rumps.MenuItem("—", callback=self.copy_url)
         self.metrics_item = rumps.MenuItem("CPU N/D · N/D · RAM N/D")
+        self.outlook_item = rumps.MenuItem("Outlook: sem alertas")
         self.open_item = rumps.MenuItem("Abrir no navegador", callback=self.open_browser)
         self.edit_item = rumps.MenuItem("Editar botões…", callback=self.edit_buttons)
+        self.diag_item = rumps.MenuItem("Diagnóstico Outlook", callback=self.outlook_diagnostic)
         self.toggle_item = rumps.MenuItem("Iniciar servidor", callback=self.toggle)
         self.restart_item = rumps.MenuItem("Reiniciar servidor", callback=self.restart)
         self.quit_item = rumps.MenuItem("Sair", callback=self.quit)
 
         self.menu = [
-            self.status_item, self.url_item, self.metrics_item, None,
-            self.open_item, self.edit_item, None,
+            self.status_item, self.url_item, self.metrics_item, self.outlook_item, None,
+            self.open_item, self.edit_item, self.diag_item, None,
             self.toggle_item, self.restart_item, None,
             self.quit_item,
         ]
@@ -64,8 +67,22 @@ class DeckMenuBarApp(rumps.App):
         self.last_error = None
         self.refresh_menu()
 
+    def refresh_outlook(self, st):
+        ol = st.get("outlook") or {}
+        status = ol.get("status") or {}
+        if not status.get("ok"):
+            if status.get("last_check") is None:
+                self.outlook_item.title = "Outlook: a iniciar…"
+            else:
+                self.outlook_item.title = "Outlook: sem permissão (Diagnóstico Outlook)"
+        elif ol.get("unseen"):
+            self.outlook_item.title = f"Outlook: {ol['unseen']} novos"
+        else:
+            self.outlook_item.title = "Outlook: sem alertas"
+
     def refresh_menu(self):
         st = server.get_status()
+        self.refresh_outlook(st)
         running = st["running"]
         wanted_icon = ICON_ON if running else ICON_OFF
         if self.icon != wanted_icon:
@@ -113,6 +130,27 @@ class DeckMenuBarApp(rumps.App):
 
     def edit_buttons(self, _):
         subprocess.run(["open", "-t", server.CONFIG_PATH])
+
+    def outlook_diagnostic(self, _):
+        res = outlook_notifs.write_diagnostic(os.path.dirname(server.CONFIG_PATH))
+        if not res.get("ok"):
+            msg = res.get("error", "Erro desconhecido")
+            if "Acesso total ao disco" in msg:
+                msg += ("\n\nAjustes do Sistema › Privacidade e Segurança › Acesso total ao disco "
+                        "› ative 'Mac Tablet Deck'. Depois saia e abra o app de novo.")
+                subprocess.run(["open", "x-apple.systempreferences:com.apple.preference.security?Privacy_AllFiles"])
+            rumps.alert("Diagnóstico Outlook", msg)
+            return
+        if res.get("warning"):
+            rumps.alert("Diagnóstico Outlook", "Leitura OK.\n\n" + res["warning"])
+            return
+        lines = [
+            "Leitura OK ✓",
+            f"Notificações do Outlook guardadas: {res.get('outlook_records', 0)}",
+            f"Última: {res.get('latest_delivered', '—')}",
+            f"Título/texto legíveis: {'sim' if res.get('latest_has_title') else 'não'}",
+        ]
+        rumps.alert("Diagnóstico Outlook", "\n".join(lines))
 
     def toggle(self, _):
         if server.is_running():

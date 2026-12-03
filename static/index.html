@@ -175,6 +175,91 @@
       display: block;
     }
 
+
+    /* Outlook */
+    #tabOutlook { position: relative; }
+    .ol-badge {
+      display: none;
+      position: absolute;
+      right: 1px; top: 1px;
+      min-width: 16px; height: 16px;
+      padding: 0 3px;
+      border-radius: 9px;
+      background-color: #ef4444;
+      border: 2px solid #131a26;
+      color: #ffffff;
+      font-size: 10px; font-weight: bold;
+      line-height: 16px;
+      text-align: center;
+      -webkit-box-sizing: content-box; box-sizing: content-box;
+    }
+    .ol-box { width: 100%; overflow: hidden; }
+    .ol-head { display: table; table-layout: fixed; width: 100%; height: 52px; }
+    .ol-head-l, .ol-head-r { display: table-cell; vertical-align: middle; }
+    .ol-head-l { font-size: 15px; color: #9cb0c9; padding-left: 4px; }
+    .ol-head-l.err { color: #fbbf24; }
+    .ol-head-r { width: 230px; text-align: right; }
+    .ol-open {
+      height: 40px; padding: 0 14px;
+      background-color: #2563eb; border: 1px solid #3b82f6; border-radius: 8px;
+      color: #ffffff; font-size: 15px; font-weight: bold;
+    }
+    .ol-open:active { background-color: #1d4ed8; }
+    .ol-cols { display: table; table-layout: fixed; width: 100%; }
+    .ol-col { display: table-cell; vertical-align: top; }
+    .ol-col-meet { width: 40%; padding-right: 6px; }
+    .ol-col-mail { width: 60%; padding-left: 6px; }
+    .ol-col-title { height: 28px; line-height: 28px; font-size: 14px; font-weight: bold; letter-spacing: 1px; color: #7f93b0; text-transform: uppercase; padding-left: 4px; }
+    .ol-list { position: relative; overflow: hidden; }
+    .ol-card {
+      background-color: #131a26;
+      border: 1px solid #1f2a3d;
+      border-left: 4px solid #1f2a3d;
+      border-radius: 8px;
+      padding: 7px 10px;
+      margin-bottom: 6px;
+      overflow: hidden;
+    }
+    .ol-card.unseen.mail { border-left-color: #3b82f6; }
+    .ol-card.unseen.meeting { border-left-color: #f59e0b; }
+    .ol-time { float: right; font-size: 12px; color: #7f93b0; margin-left: 8px; }
+    .ol-title { font-size: 15px; font-weight: bold; color: #eef2f7; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .ol-sub { font-size: 13px; color: #9cb0c9; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .ol-body { font-size: 13px; line-height: 17px; max-height: 34px; color: #7f93b0; overflow: hidden; text-overflow: ellipsis; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+    .ol-empty { padding: 18px 8px; font-size: 14px; color: #5d708c; }
+
+    /* Banner de alerta (sobre qualquer ecrã) */
+    #olBanner {
+      display: none;
+      position: fixed;
+      left: 10px; right: 10px; top: 58px;
+      z-index: 200;
+      -webkit-transform: translateY(-160px);
+      transform: translateY(-160px);
+      -webkit-transition: -webkit-transform 0.3s ease;
+      transition: transform 0.3s ease;
+    }
+    #olBanner.show { -webkit-transform: translateY(6px); transform: translateY(6px); }
+    .olb-card {
+      display: table; table-layout: fixed; width: 100%;
+      background-color: #0f1623;
+      border: 1px solid #2b3b54;
+      border-left: 6px solid #3b82f6;
+      border-radius: 10px;
+      -webkit-box-shadow: 0 6px 18px rgba(0,0,0,0.6); box-shadow: 0 6px 18px rgba(0,0,0,0.6);
+    }
+    .olb-card.meeting { border-left-color: #f59e0b; }
+    .olb-ic, .olb-tx, .olb-x { display: table-cell; vertical-align: middle; }
+    .olb-ic { width: 52px; text-align: center; color: #3b82f6; }
+    .olb-card.meeting .olb-ic { color: #f59e0b; }
+    .olb-ic svg { width: 28px; height: 28px; display: block; margin: 0 auto; }
+    .olb-tx { padding: 9px 4px; }
+    .olb-t, .olb-s, .olb-b { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .olb-t { font-size: 17px; font-weight: bold; color: #ffffff; }
+    .olb-s { font-size: 14px; color: #c3d0e3; }
+    .olb-b { font-size: 13px; color: #8fa3bf; }
+    .olb-x { width: 54px; text-align: center; font-size: 30px; line-height: 30px; color: #9cb0c9; }
+
     /* Grid de botões 4x3 sem bordas pesadas e com ícones grandes */
     .deck-grid {
       font-size: 0;
@@ -1137,6 +1222,14 @@
           <circle cx="18" cy="16" r="3"></circle>
         </svg>
       </button>
+      <!-- Outlook -->
+      <button class="icon-btn" id="tabOutlook" title="Outlook" onclick="selectTab('outlook', true)">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <rect x="3" y="5" width="18" height="14" rx="2"></rect>
+          <polyline points="3 7 12 13 21 7"></polyline>
+        </svg>
+        <span class="ol-badge" id="olBadge"></span>
+      </button>
       <!-- Monitor -->
       <button class="icon-btn" id="tabMonitor" title="Monitor" onclick="selectTab('monitor', true)">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
@@ -1369,6 +1462,26 @@
       </div>
     </div>
 
+    <!-- ABA: OUTLOOK -->
+    <div class="view" id="viewOutlook">
+      <div class="ol-box" id="olBox">
+        <div class="ol-head">
+          <div class="ol-head-l" id="olStatus">A ligar…</div>
+          <div class="ol-head-r"><button class="ol-open" onclick="olOpenMac()">Abrir Outlook no Mac</button></div>
+        </div>
+        <div class="ol-cols" id="olCols">
+          <div class="ol-col ol-col-meet">
+            <div class="ol-col-title">Reuniões</div>
+            <div class="ol-list" id="olListMeet"></div>
+          </div>
+          <div class="ol-col ol-col-mail">
+            <div class="ol-col-title">E-mails</div>
+            <div class="ol-list" id="olListMail"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+
     <!-- ABA 4: CLIMA LINDA-A-VELHA -->
     <div class="view" id="viewWeather">
       <div class="weather-hero" id="weatherHero">
@@ -1427,10 +1540,23 @@
     </div>
   </div>
 
+
+  <div id="olBanner" onclick="olBannerTap()">
+    <div class="olb-card" id="olbCard">
+      <div class="olb-ic" id="olbIcon"></div>
+      <div class="olb-tx">
+        <div class="olb-t" id="olbTitle"></div>
+        <div class="olb-s" id="olbSub"></div>
+        <div class="olb-b" id="olbBody"></div>
+      </div>
+      <div class="olb-x" onclick="olBannerClose(event)">&times;</div>
+    </div>
+  </div>
+
   <script>
     var DIAS = ["Dom", "Seg", "Ter", "Qua", "Qui", "Sex", "Sáb"];
     var MESES = ["Jan", "Fev", "Mar", "Abr", "Mai", "Jun", "Jul", "Ago", "Set", "Out", "Nov", "Dez"];
-    var ALL_TABS = ["deck", "media", "monitor", "weather", "clock"];
+    var ALL_TABS = ["deck", "media", "outlook", "monitor", "weather", "clock"];
     var TABS = ALL_TABS.slice(0);
     var pagesApplied = false;
     var currentTab = "deck";
@@ -1527,6 +1653,14 @@
       if (mediaBox) {
         mediaBox.style.height = (innerH - 2) + "px";
         fitMedia(innerH - 2, winW - 20 - 4 - 28);
+      }
+
+      // 3b. Outlook
+      var olBox = document.getElementById("olBox");
+      if (olBox) {
+        olBox.style.height = (innerH - 2) + "px";
+        olListH = Math.max(60, innerH - 2 - 52 - 28 - 4);
+        olFitCards();
       }
 
       // 4. Clima
@@ -1642,6 +1776,7 @@
         deck: "viewDeck",
         monitor: "viewMonitor",
         media: "viewMedia",
+        outlook: "viewOutlook",
         weather: "viewWeather",
         clock: "viewClock"
       };
@@ -1649,6 +1784,7 @@
         deck: "tabDeck",
         monitor: "tabMonitor",
         media: "tabMedia",
+        outlook: "tabOutlook",
         weather: "tabWeather",
         clock: "tabClock"
       };
@@ -1670,6 +1806,8 @@
       }
       fitLayout();
       if (name === "weather") wxPick(0);
+      if (name === "outlook") olOnActivate();
+      else olSetBadge(olUnseen);
     }
 
     function applyPages(pages) {
@@ -1677,6 +1815,7 @@
       var tabIds = {
         deck: "tabDeck",
         media: "tabMedia",
+        outlook: "tabOutlook",
         monitor: "tabMonitor",
         weather: "tabWeather",
         clock: "tabClock"
@@ -1825,6 +1964,223 @@
         btn.className = "icon-btn";
         setTimeout(fitLayout, 200);
       }
+    }
+
+    // ---------- Outlook ----------
+    var SVG_MAIL = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="2"></rect><polyline points="3 7 12 13 21 7"></polyline></svg>';
+    var SVG_CAL = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2"></rect><line x1="16" y1="2" x2="16" y2="6"></line><line x1="8" y1="2" x2="8" y2="6"></line><line x1="3" y1="10" x2="21" y2="10"></line></svg>';
+    var olLastId = null;
+    var olMaxId = 0;
+    var olSeenSent = 0;
+    var olDotSeen = 0;
+    var olUnseen = 0;
+    var olAlerts = [];
+    var olStatusObj = null;
+    var olForbidden = false;
+    var olClientIp = "";
+    var olQueue = [];
+    var olShowing = false;
+    var olHideTimer = null;
+    var olEndTimer = null;
+    var olFetching = false;
+    var olListH = 200;
+
+    function olMk(tag, cls, text) {
+      var e = document.createElement(tag);
+      if (cls) e.className = cls;
+      if (text) e.textContent = text;
+      return e;
+    }
+
+    function olWhen(a) {
+      var d = new Date(a.ts * 1000);
+      var now = new Date();
+      var hm = pad2(d.getHours()) + ":" + pad2(d.getMinutes());
+      var t0 = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
+      var d0 = new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
+      var days = Math.round((t0 - d0) / 86400000);
+      if (days <= 0) return hm;
+      if (days === 1) return "Ontem " + hm;
+      return pad2(d.getDate()) + "/" + pad2(d.getMonth() + 1) + " " + hm;
+    }
+
+    function olGet(url, cb) {
+      var xhr = new XMLHttpRequest();
+      xhr.open("GET", url + "&_t=" + new Date().getTime(), true);
+      xhr.timeout = 6000;
+      xhr.onreadystatechange = function() {
+        if (xhr.readyState === 4) {
+          var data = null;
+          try { data = JSON.parse(xhr.responseText); } catch (e) { data = null; }
+          cb(xhr.status, data);
+        }
+      };
+      xhr.send();
+    }
+
+    function olRenderList(listId, kind, emptyMsg) {
+      var list = document.getElementById(listId);
+      while (list.firstChild) list.removeChild(list.firstChild);
+      var n = 0;
+      for (var i = 0; i < olAlerts.length; i++) {
+        var a = olAlerts[i];
+        if (a.kind !== kind) continue;
+        n++;
+        var unseen = a.id > olDotSeen;
+        var card = olMk("div", "ol-card " + kind + (unseen ? " unseen" : ""));
+        card.appendChild(olMk("div", "ol-time", olWhen(a)));
+        card.appendChild(olMk("div", "ol-title", a.title || "(sem título)"));
+        if (a.subtitle) card.appendChild(olMk("div", "ol-sub", a.subtitle));
+        if (a.body) card.appendChild(olMk("div", "ol-body", a.body));
+        list.appendChild(card);
+      }
+      if (n === 0) list.appendChild(olMk("div", "ol-empty", emptyMsg));
+    }
+
+    function olFitCards() {
+      var ids = ["olListMeet", "olListMail"];
+      for (var k = 0; k < ids.length; k++) {
+        var list = document.getElementById(ids[k]);
+        list.style.height = olListH + "px";
+        var kids = list.childNodes;
+        var j;
+        for (j = 0; j < kids.length; j++) kids[j].style.visibility = "visible";
+        for (j = 0; j < kids.length; j++) {
+          if (kids[j].offsetTop + kids[j].offsetHeight > olListH + 1) kids[j].style.visibility = "hidden";
+        }
+      }
+    }
+
+    function olRenderPage() {
+      var st = document.getElementById("olStatus");
+      if (olForbidden) {
+        st.className = "ol-head-l err";
+        st.textContent = "Este aparelho não está autorizado" + (olClientIp ? " (IP: " + olClientIp + ")" : "");
+      } else if (olStatusObj && olStatusObj.ok) {
+        st.className = "ol-head-l";
+        var t = "";
+        if (olStatusObj.last_check) {
+          var d = new Date(olStatusObj.last_check * 1000);
+          t = " · atualizado " + pad2(d.getHours()) + ":" + pad2(d.getMinutes());
+        }
+        st.textContent = "A receber alertas do Outlook" + t;
+      } else if (olStatusObj) {
+        st.className = "ol-head-l err";
+        st.textContent = (olStatusObj.error || "Erro") + " — Ajustes › Privacidade e Segurança › Acesso total ao disco › Mac Tablet Deck";
+      }
+      olRenderList("olListMeet", "meeting", "Sem reuniões recentes");
+      olRenderList("olListMail", "mail", "Sem e-mails recentes");
+      olFitCards();
+    }
+
+    function olSetBadge(n) {
+      var b = document.getElementById("olBadge");
+      if (n > 0 && currentTab !== "outlook") {
+        b.textContent = n > 99 ? "99+" : "" + n;
+        b.style.display = "block";
+      } else {
+        b.style.display = "none";
+      }
+    }
+
+    function olMarkSeen() {
+      if (olMaxId > olSeenSent) {
+        var m = olMaxId;
+        xhrPost("/api/outlook/seen", { up_to: m }, function() {});
+        olSeenSent = m;
+      }
+      olUnseen = 0;
+      olSetBadge(0);
+    }
+
+    function olOnActivate() {
+      olRenderPage();
+      olMarkSeen();
+    }
+
+    function olOpenMac() {
+      if (new Date().getTime() < suppressClickUntil) return;
+      xhrPost("/api/outlook/open", {}, function() {});
+    }
+
+    function olPoll() {
+      if (olFetching || olForbidden) return;
+      olFetching = true;
+      olGet("/api/outlook?since=" + (olLastId === null ? 0 : olLastId), function(code, d) {
+        olFetching = false;
+        if (code === 403) {
+          olForbidden = true;
+          if (d && d.client_ip) olClientIp = d.client_ip;
+          olSetBadge(0);
+          if (currentTab === "outlook") olRenderPage();
+          return;
+        }
+        if (code !== 200 || !d || !d.ok) return;
+        olClientIp = d.client_ip || olClientIp;
+        olStatusObj = d.status;
+        olAlerts = d.alerts || [];
+        olMaxId = d.max_id || 0;
+        olUnseen = d.unseen || 0;
+        if (currentTab !== "outlook") olDotSeen = d.seen_id || 0;
+        if (olLastId === null) {
+          olLastId = olMaxId;
+        } else if (d.new && d.new.length) {
+          for (var i = 0; i < d.new.length; i++) {
+            olQueue.push(d.new[i]);
+            if (d.new[i].id > olLastId) olLastId = d.new[i].id;
+          }
+          olNextBanner();
+        }
+        if (currentTab === "outlook") {
+          olMarkSeen();
+          olRenderPage();
+        } else {
+          olSetBadge(olUnseen);
+        }
+      });
+    }
+
+    function olNextBanner() {
+      if (olShowing || olQueue.length === 0) return;
+      var a = olQueue.shift();
+      olShowing = true;
+      var card = document.getElementById("olbCard");
+      card.className = "olb-card " + (a.kind === "meeting" ? "meeting" : "mail");
+      document.getElementById("olbIcon").innerHTML = (a.kind === "meeting") ? SVG_CAL : SVG_MAIL;
+      document.getElementById("olbTitle").textContent = a.title || "";
+      document.getElementById("olbSub").textContent = a.subtitle || "";
+      document.getElementById("olbBody").textContent = a.body || "";
+      var ban = document.getElementById("olBanner");
+      var topbar = document.getElementById("topbar");
+      ban.style.top = (topbar ? topbar.offsetHeight : 58) + "px";
+      if (olEndTimer) { clearTimeout(olEndTimer); olEndTimer = null; }
+      ban.style.display = "block";
+      setTimeout(function() { ban.className = "show"; }, 30);
+      olHideTimer = setTimeout(olBannerHide, currentTab === "outlook" ? 4000 : 8000);
+    }
+
+    function olBannerHide() {
+      if (olHideTimer) { clearTimeout(olHideTimer); olHideTimer = null; }
+      var ban = document.getElementById("olBanner");
+      ban.className = "";
+      olEndTimer = setTimeout(function() {
+        ban.style.display = "none";
+        olShowing = false;
+        olNextBanner();
+      }, 350);
+    }
+
+    function olBannerClose(ev) {
+      if (ev && ev.stopPropagation) ev.stopPropagation();
+      else if (window.event) window.event.cancelBubble = true;
+      if (new Date().getTime() < suppressClickUntil) return;
+      olBannerHide();
+    }
+
+    function olBannerTap() {
+      if (new Date().getTime() < suppressClickUntil) return;
+      if (isShownTab("outlook")) selectTab("outlook", true);
+      olBannerHide();
     }
 
     function refreshAll() {
@@ -2727,6 +3083,8 @@
     setInterval(refreshMedia, 3000);
     setInterval(renderMediaProgress, 1000);
     setInterval(refreshWeather, 600000);
+    olPoll();
+    setInterval(olPoll, 4000);
   </script>
 </body>
 </html>
