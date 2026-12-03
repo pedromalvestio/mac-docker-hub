@@ -1,0 +1,1294 @@
+<!DOCTYPE html>
+<html lang="pt">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <title>Mac Deck · SM-T110</title>
+  <style>
+    * {
+      -webkit-box-sizing: border-box;
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: rgba(0, 0, 0, 0);
+    }
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      background-color: #0b0f17;
+      color: #eef2f7;
+      font-family: "Helvetica Neue", Helvetica, Arial, sans-serif;
+      overflow: hidden;
+      -webkit-user-select: none;
+      user-select: none;
+    }
+
+    /* Barra superior fixa em 3 zonas */
+    .topbar {
+      width: 100%;
+      background-color: #131a26;
+      border-bottom: 2px solid #1f2a3d;
+      padding: 6px 12px;
+      display: table;
+      table-layout: fixed;
+    }
+    .top-left, .top-center, .top-right {
+      display: table-cell;
+      vertical-align: middle;
+    }
+    .top-left {
+      width: 43%;
+    }
+    .top-center {
+      width: 35%;
+      text-align: center;
+    }
+    .top-right {
+      width: 22%;
+      text-align: right;
+    }
+
+    /* Relógio + Temp/CPU/RAM bem próximos à esquerda */
+    .clock-wrap {
+      display: inline-block;
+      vertical-align: middle;
+    }
+    .clock-small {
+      font-size: 27px;
+      font-weight: bold;
+      letter-spacing: 1px;
+      color: #ffffff;
+      line-height: 1.0;
+    }
+    .date-small {
+      font-size: 11px;
+      color: #8ea0b8;
+      margin-top: 3px;
+    }
+    .metrics-inline {
+      display: inline-block;
+      vertical-align: middle;
+      margin-left: 10px;
+      padding-left: 10px;
+      border-left: 1px solid #26344a;
+      font-size: 0;
+    }
+    .m-chip {
+      display: inline-block;
+      background-color: #1a2334;
+      border: 1px solid #2a3952;
+      border-radius: 7px;
+      padding: 5px 8px;
+      margin-right: 4px;
+      vertical-align: middle;
+      text-align: left;
+    }
+    .m-chip-lbl {
+      display: block;
+      font-size: 9px;
+      color: #8ea2be;
+      letter-spacing: 0.6px;
+      text-transform: uppercase;
+      line-height: 1.0;
+    }
+    .m-chip-val {
+      display: block;
+      font-size: 16px;
+      font-weight: bold;
+      color: #ffffff;
+      line-height: 1.15;
+      margin-top: 2px;
+    }
+
+    /* Botões de ícones minimalistas do topo */
+    .icon-btn {
+      display: inline-block;
+      width: 44px;
+      height: 42px;
+      padding: 0;
+      margin: 0 2px;
+      background-color: #1a2436;
+      color: #9cb0c9;
+      border: 1px solid #2b3b54;
+      border-radius: 8px;
+      vertical-align: middle;
+      text-align: center;
+      cursor: pointer;
+    }
+    .icon-btn svg {
+      display: block;
+      margin: 0 auto;
+      width: 20px;
+      height: 20px;
+    }
+    .icon-btn:active {
+      background-color: #263650;
+    }
+    .icon-btn.active {
+      background-color: #2563eb;
+      border-color: #3b82f6;
+      color: #ffffff;
+    }
+    .icon-btn.auto-on {
+      background-color: #059669;
+      border-color: #10b981;
+      color: #ffffff;
+    }
+
+    /* Área principal que preenche toda a tela restante */
+    .main {
+      width: 100%;
+      padding: 6px 10px;
+      overflow: hidden;
+    }
+    .view {
+      display: none;
+      width: 100%;
+      height: 100%;
+    }
+    .view.active {
+      display: block;
+    }
+
+    /* Grid de botões 4x3 sem bordas pesadas e com ícones grandes */
+    .deck-grid {
+      font-size: 0;
+      width: 100%;
+    }
+    .deck-btn-wrap {
+      display: inline-block;
+      width: 25%;
+      padding: 3px;
+      vertical-align: top;
+    }
+    .deck-btn {
+      width: 100%;
+      height: 130px;
+      background-color: #101622;
+      border: 0;
+      border-radius: 14px;
+      padding: 6px;
+      text-align: center;
+      cursor: pointer;
+      display: table;
+      table-layout: fixed;
+      color: #ffffff;
+    }
+    .deck-btn-inner {
+      display: table-cell;
+      vertical-align: middle;
+      width: 100%;
+    }
+    .deck-btn:active,
+    .deck-btn.pressed {
+      background-color: #1d2b44;
+    }
+    .deck-btn.ok-flash {
+      background-color: #113329;
+    }
+    .deck-btn.err-flash {
+      background-color: #3a161c;
+    }
+    .app-icon {
+      display: block;
+      width: 72px;
+      height: 72px;
+      margin: 0 auto 6px auto;
+      border-radius: 15px;
+    }
+    .badge {
+      display: inline-block;
+      width: 70px;
+      height: 70px;
+      line-height: 70px;
+      border-radius: 15px;
+      font-size: 24px;
+      font-weight: bold;
+      color: #ffffff;
+      margin-bottom: 6px;
+      letter-spacing: 0.5px;
+    }
+    .btn-title {
+      font-size: 14px;
+      font-weight: bold;
+      color: #eef3fa;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    /* Barra inferior rápida com ícones grandes + mini player */
+    .bottombar {
+      margin-top: 4px;
+      background-color: #131a26;
+      border: 1px solid #1f2a3d;
+      border-radius: 12px;
+      padding: 6px 10px;
+      display: table;
+      table-layout: fixed;
+      width: 100%;
+    }
+    .quick-cell {
+      display: table-cell;
+      vertical-align: middle;
+      width: 48%;
+      white-space: nowrap;
+    }
+    .footer-media-cell {
+      display: table-cell;
+      vertical-align: middle;
+      width: 34%;
+      padding: 0 10px;
+      border-left: 1px solid #233047;
+      overflow: hidden;
+    }
+    .status-msg {
+      display: table-cell;
+      vertical-align: middle;
+      width: 18%;
+      text-align: right;
+      font-size: 12px;
+      color: #93c5fd;
+      font-weight: bold;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .q-icon-btn {
+      display: inline-block;
+      width: 54px;
+      height: 46px;
+      padding: 0;
+      margin-right: 5px;
+      background-color: #1b2639;
+      border: 1px solid #2d3f5c;
+      border-radius: 9px;
+      color: #e5edf7;
+      vertical-align: middle;
+      text-align: center;
+      cursor: pointer;
+    }
+    .q-icon-btn svg {
+      display: block;
+      margin: 0 auto;
+      width: 24px;
+      height: 24px;
+    }
+    .q-icon-btn:active {
+      background-color: #2b3d5c;
+    }
+    .q-icon-btn.ok-flash {
+      background-color: #065f46;
+      border-color: #10b981;
+    }
+    .q-sep {
+      display: inline-block;
+      width: 1px;
+      height: 30px;
+      background-color: #26344a;
+      margin: 0 8px 0 3px;
+      vertical-align: middle;
+    }
+    .mini-track {
+      font-size: 13px;
+      font-weight: bold;
+      color: #f1f5f9;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .mini-artist {
+      font-size: 11px;
+      color: #8ea2be;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      margin-top: 2px;
+    }
+
+    /* Monitor do Mac */
+    .cards-row {
+      font-size: 0;
+      width: 100%;
+    }
+    .card-half {
+      display: inline-block;
+      width: 50%;
+      padding: 5px;
+      vertical-align: top;
+    }
+    .card {
+      background-color: #151d2b;
+      border: 2px solid #243249;
+      border-radius: 12px;
+      padding: 14px 18px;
+      font-size: 14px;
+      display: table;
+      width: 100%;
+    }
+    .card-inner {
+      display: table-cell;
+      vertical-align: middle;
+      width: 100%;
+    }
+    .card-label {
+      font-size: 13px;
+      color: #8fa3bd;
+      text-transform: uppercase;
+      letter-spacing: 0.8px;
+    }
+    .card-val {
+      font-size: 46px;
+      font-weight: bold;
+      color: #ffffff;
+      margin: 10px 0 12px 0;
+    }
+    .bar-bg {
+      width: 100%;
+      height: 14px;
+      background-color: #0c111a;
+      border-radius: 7px;
+      overflow: hidden;
+      border: 1px solid #223047;
+    }
+    .bar-fill {
+      height: 100%;
+      width: 0%;
+      background-color: #10b981;
+    }
+    .card-meta {
+      margin-top: 10px;
+      font-size: 14px;
+      color: #a9bad0;
+    }
+
+    /* Tela dedicada de Mídia (Now Playing) */
+    .media-box {
+      background-color: #131b29;
+      border: 2px solid #223047;
+      border-radius: 16px;
+      padding: 24px 28px;
+      text-align: center;
+      display: table;
+      width: 100%;
+    }
+    .media-inner {
+      display: table-cell;
+      vertical-align: middle;
+      width: 100%;
+    }
+    .media-source {
+      display: inline-block;
+      background-color: #1c283d;
+      border: 1px solid #2f4263;
+      border-radius: 20px;
+      padding: 6px 16px;
+      font-size: 12px;
+      font-weight: bold;
+      letter-spacing: 1px;
+      text-transform: uppercase;
+      color: #93c5fd;
+    }
+    .media-title {
+      font-size: 34px;
+      font-weight: bold;
+      color: #ffffff;
+      margin: 18px auto 8px auto;
+      max-width: 90%;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .media-artist {
+      font-size: 20px;
+      color: #9fb2cc;
+      margin-bottom: 26px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .media-controls {
+      margin-bottom: 20px;
+    }
+    .m-big-btn {
+      display: inline-block;
+      width: 88px;
+      height: 70px;
+      margin: 0 10px;
+      background-color: #1b2538;
+      border: 1px solid #2f4160;
+      border-radius: 16px;
+      color: #ffffff;
+      vertical-align: middle;
+      cursor: pointer;
+    }
+    .m-big-btn svg {
+      display: block;
+      margin: 0 auto;
+      width: 32px;
+      height: 32px;
+    }
+    .m-big-btn.primary {
+      width: 106px;
+      height: 78px;
+      background-color: #2563eb;
+      border-color: #3b82f6;
+    }
+    .m-big-btn.primary svg {
+      width: 36px;
+      height: 36px;
+    }
+    .m-big-btn:active {
+      background-color: #2b3c59;
+    }
+    .media-vol-row {
+      margin-top: 8px;
+    }
+    .vol-pill {
+      display: inline-block;
+      font-size: 14px;
+      color: #b5c6dc;
+      margin: 0 12px;
+      vertical-align: middle;
+    }
+
+    /* Clima Linda-a-Velha */
+    .weather-hero {
+      background-color: #151d2b;
+      border: 2px solid #243249;
+      border-radius: 12px;
+      padding: 18px 24px;
+      display: table;
+      width: 100%;
+      margin-bottom: 10px;
+    }
+    .weather-hero-left {
+      display: table-cell;
+      vertical-align: middle;
+      width: 55%;
+    }
+    .weather-hero-right {
+      display: table-cell;
+      vertical-align: middle;
+      text-align: right;
+      width: 45%;
+      font-size: 17px;
+      color: #b8c7dc;
+      line-height: 1.85;
+    }
+    .w-city {
+      font-size: 17px;
+      color: #93c5fd;
+      font-weight: bold;
+    }
+    .w-temp-big {
+      font-size: 64px;
+      font-weight: bold;
+      color: #ffffff;
+      margin: 6px 0;
+    }
+    .w-desc {
+      font-size: 22px;
+      color: #dbe6f5;
+    }
+    .forecast-row {
+      font-size: 0;
+      width: 100%;
+    }
+    .forecast-cell {
+      display: inline-block;
+      width: 25%;
+      padding: 5px;
+      vertical-align: top;
+    }
+    .forecast-card {
+      background-color: #151d2b;
+      border: 1px solid #25344d;
+      border-radius: 12px;
+      padding: 14px 10px;
+      text-align: center;
+      font-size: 14px;
+      display: table;
+      width: 100%;
+    }
+    .forecast-card-inner {
+      display: table-cell;
+      vertical-align: middle;
+      width: 100%;
+    }
+    .f-day {
+      font-size: 15px;
+      color: #94a7c2;
+      font-weight: bold;
+    }
+    .f-icon {
+      font-size: 36px;
+      margin: 10px 0;
+    }
+    .f-temps {
+      font-size: 20px;
+      font-weight: bold;
+      color: #ffffff;
+    }
+    .f-desc {
+      font-size: 13px;
+      color: #8ea1ba;
+      margin-top: 6px;
+    }
+
+    /* Modo Relógio gigante */
+    .standby-box {
+      background-color: #111723;
+      border: 2px solid #202d42;
+      border-radius: 16px;
+      padding: 20px;
+      text-align: center;
+      display: table;
+      width: 100%;
+    }
+    .standby-inner {
+      display: table-cell;
+      vertical-align: middle;
+      width: 100%;
+    }
+    .standby-time {
+      font-size: 124px;
+      font-weight: bold;
+      color: #ffffff;
+      letter-spacing: 4px;
+      line-height: 1.0;
+    }
+    .standby-date {
+      font-size: 26px;
+      color: #93c5fd;
+      margin-top: 12px;
+    }
+    .standby-stats {
+      margin-top: 28px;
+      font-size: 21px;
+      color: #d1deef;
+    }
+    .standby-stats span {
+      display: inline-block;
+      background-color: #192233;
+      border: 1px solid #2c3c57;
+      border-radius: 10px;
+      padding: 12px 20px;
+      margin: 6px;
+    }
+
+    @media (max-width: 780px) {
+      .metrics-inline { display: none; }
+      .footer-media-cell { display: none; }
+      .top-left { width: 25%; }
+      .top-center { width: 47%; }
+      .top-right { width: 28%; }
+      .deck-btn-wrap { width: 33.33%; }
+      .card-half { width: 100%; }
+      .forecast-cell { width: 50%; }
+      .standby-time { font-size: 68px; }
+    }
+  </style>
+</head>
+<body>
+
+  <div class="topbar" id="topbar">
+    <div class="top-left">
+      <div class="clock-wrap">
+        <div class="clock-small" id="topClock">--:--:--</div>
+        <div class="date-small" id="topDate">---</div>
+      </div>
+      <div class="metrics-inline">
+        <div class="m-chip">
+          <span class="m-chip-lbl">TEMP</span>
+          <span class="m-chip-val" id="pillTemp">--°C</span>
+        </div>
+        <div class="m-chip">
+          <span class="m-chip-lbl">CPU</span>
+          <span class="m-chip-val" id="pillCpu">--%</span>
+        </div>
+        <div class="m-chip">
+          <span class="m-chip-lbl">RAM</span>
+          <span class="m-chip-val" id="pillRam">--%</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="top-center">
+      <!-- Deck -->
+      <button class="icon-btn active" id="tabDeck" title="Deck" onclick="selectTab('deck', true)">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <rect x="3" y="3" width="7" height="7" rx="1.5"></rect>
+          <rect x="14" y="3" width="7" height="7" rx="1.5"></rect>
+          <rect x="3" y="14" width="7" height="7" rx="1.5"></rect>
+          <rect x="14" y="14" width="7" height="7" rx="1.5"></rect>
+        </svg>
+      </button>
+      <!-- Monitor -->
+      <button class="icon-btn" id="tabMonitor" title="Monitor" onclick="selectTab('monitor', true)">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <polyline points="22 12 18 12 15 21 9 3 6 12 2 12"></polyline>
+        </svg>
+      </button>
+      <!-- Mídia -->
+      <button class="icon-btn" id="tabMedia" title="Mídia" onclick="selectTab('media', true)">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M9 18V5l12-2v13"></path>
+          <circle cx="6" cy="18" r="3"></circle>
+          <circle cx="18" cy="16" r="3"></circle>
+        </svg>
+      </button>
+      <!-- Clima -->
+      <button class="icon-btn" id="tabWeather" title="Clima" onclick="selectTab('weather', true)">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M17.5 19H9a5 5 0 1 1 1.6-9.74A4 4 0 0 1 18 11.5a3.5 3.5 0 0 1-.5 7.5z"></path>
+        </svg>
+      </button>
+      <!-- Relógio -->
+      <button class="icon-btn" id="tabClock" title="Relógio" onclick="selectTab('clock', true)">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <circle cx="12" cy="12" r="9"></circle>
+          <polyline points="12 7 12 12 15 14"></polyline>
+        </svg>
+      </button>
+    </div>
+
+    <div class="top-right">
+      <!-- Auto ciclo -->
+      <button class="icon-btn" id="btnAuto" title="Auto" onclick="toggleAuto()">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <polygon points="5 3 19 12 5 21 5 3"></polygon>
+        </svg>
+      </button>
+      <!-- Tela cheia -->
+      <button class="icon-btn" id="btnFull" title="Tela Cheia" onclick="toggleFullscreen()">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <polyline points="15 3 21 3 21 9"></polyline>
+          <polyline points="9 21 3 21 3 15"></polyline>
+          <line x1="21" y1="3" x2="14" y2="10"></line>
+          <line x1="3" y1="21" x2="10" y2="14"></line>
+        </svg>
+      </button>
+      <!-- Atualizar / Refresh -->
+      <button class="icon-btn" id="btnRefresh" title="Atualizar" onclick="refreshAll()">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <polyline points="23 4 23 10 17 10"></polyline>
+          <path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"></path>
+        </svg>
+      </button>
+    </div>
+  </div>
+
+  <div class="main" id="mainArea">
+    <!-- ABA 1: DECK DE BOTÕES -->
+    <div class="view active" id="viewDeck">
+      <div class="deck-grid" id="deckGrid"></div>
+      <div class="bottombar" id="bottombar">
+        <div class="quick-cell">
+          <!-- Vol - -->
+          <button class="q-icon-btn" data-base-class="q-icon-btn" title="Diminuir Volume" onclick="triggerAction('vol_down', this)">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>
+              <line x1="15" y1="12" x2="21" y2="12"></line>
+            </svg>
+          </button>
+          <!-- Mute -->
+          <button class="q-icon-btn" data-base-class="q-icon-btn" title="Mudo" onclick="triggerAction('vol_mute', this)">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>
+              <line x1="22" y1="9" x2="16" y2="15"></line>
+              <line x1="16" y1="9" x2="22" y2="15"></line>
+            </svg>
+          </button>
+          <!-- Vol + -->
+          <button class="q-icon-btn" data-base-class="q-icon-btn" title="Aumentar Volume" onclick="triggerAction('vol_up', this)">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>
+              <line x1="18" y1="9" x2="18" y2="15"></line>
+              <line x1="15" y1="12" x2="21" y2="12"></line>
+            </svg>
+          </button>
+          <!-- Terminal -->
+          <button class="q-icon-btn" data-base-class="q-icon-btn" title="Terminal" onclick="triggerAction('terminal', this)">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <polyline points="4 17 10 11 4 5"></polyline>
+              <line x1="12" y1="19" x2="20" y2="19"></line>
+            </svg>
+          </button>
+          <span class="q-sep"></span>
+          <!-- Prev -->
+          <button class="q-icon-btn" data-base-class="q-icon-btn" title="Anterior" onclick="triggerAction('media_prev', this)">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <polygon points="19 20 9 12 19 4 19 20"></polygon>
+              <line x1="5" y1="19" x2="5" y2="5"></line>
+            </svg>
+          </button>
+          <!-- Play/Pause -->
+          <button class="q-icon-btn" id="btnFooterPlay" data-base-class="q-icon-btn" title="Play / Pause" onclick="triggerAction('media_play_pause', this)">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <polygon points="6 4 20 12 6 20 6 4"></polygon>
+            </svg>
+          </button>
+          <!-- Next -->
+          <button class="q-icon-btn" data-base-class="q-icon-btn" title="Próxima" onclick="triggerAction('media_next', this)">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <polygon points="5 4 15 12 5 20 5 4"></polygon>
+              <line x1="19" y1="5" x2="19" y2="19"></line>
+            </svg>
+          </button>
+        </div>
+
+        <div class="footer-media-cell" onclick="selectTab('media', true)" style="cursor:pointer;">
+          <div class="mini-track" id="footerTrack">Nada em reprodução</div>
+          <div class="mini-artist" id="footerArtist">Toque para abrir o player</div>
+        </div>
+
+        <div class="status-msg" id="statusMsg">Pronto · Mac</div>
+      </div>
+    </div>
+
+    <!-- ABA 2: MONITOR DE HARDWARE -->
+    <div class="view" id="viewMonitor">
+      <div class="cards-row">
+        <div class="card-half">
+          <div class="card"><div class="card-inner">
+            <div class="card-label">Processador (CPU)</div>
+            <div class="card-val" id="monCpu">--%</div>
+            <div class="bar-bg"><div class="bar-fill" id="barCpu"></div></div>
+            <div class="card-meta" id="monLoad">Load: -- · Uptime: --</div>
+          </div></div>
+        </div>
+        <div class="card-half">
+          <div class="card"><div class="card-inner">
+            <div class="card-label">Temperatura do Mac</div>
+            <div class="card-val" id="monTemp">-- °C</div>
+            <div class="bar-bg"><div class="bar-fill" id="barTemp"></div></div>
+            <div class="card-meta" id="monTempSub">Máx CPU: -- · SSD: -- · Bateria: --</div>
+          </div></div>
+        </div>
+        <div class="card-half">
+          <div class="card"><div class="card-inner">
+            <div class="card-label">Memória RAM</div>
+            <div class="card-val" id="monRam">--%</div>
+            <div class="bar-bg"><div class="bar-fill" id="barRam"></div></div>
+            <div class="card-meta" id="monRamSub">-- / -- GB em uso</div>
+          </div></div>
+        </div>
+        <div class="card-half">
+          <div class="card"><div class="card-inner">
+            <div class="card-label">Armazenamento (SSD)</div>
+            <div class="card-val" id="monDisk">--%</div>
+            <div class="bar-bg"><div class="bar-fill" id="barDisk"></div></div>
+            <div class="card-meta" id="monDiskSub">-- / -- GB usados</div>
+          </div></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ABA 3: PLAYER DE MÍDIA -->
+    <div class="view" id="viewMedia">
+      <div class="media-box" id="mediaBox">
+        <div class="media-inner">
+          <div class="media-source" id="mediaSource">MÍDIA DO MAC</div>
+          <div class="media-title" id="mediaTitle">Nada em reprodução</div>
+          <div class="media-artist" id="mediaArtist">Abra Spotify, Apple Music ou YouTube no Chrome</div>
+
+          <div class="media-controls">
+            <button class="m-big-btn" data-base-class="m-big-btn" title="Anterior" onclick="triggerAction('media_prev', this)">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <polygon points="19 20 9 12 19 4 19 20"></polygon>
+                <line x1="5" y1="19" x2="5" y2="5"></line>
+              </svg>
+            </button>
+            <button class="m-big-btn primary" id="btnBigPlay" data-base-class="m-big-btn primary" title="Play / Pause" onclick="triggerAction('media_play_pause', this)">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <polygon points="6 4 20 12 6 20 6 4"></polygon>
+              </svg>
+            </button>
+            <button class="m-big-btn" data-base-class="m-big-btn" title="Próxima" onclick="triggerAction('media_next', this)">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <polygon points="5 4 15 12 5 20 5 4"></polygon>
+                <line x1="19" y1="5" x2="19" y2="19"></line>
+              </svg>
+            </button>
+          </div>
+
+          <div class="media-vol-row">
+            <button class="q-icon-btn" data-base-class="q-icon-btn" title="Diminuir Volume" onclick="triggerAction('vol_down', this)">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>
+                <line x1="15" y1="12" x2="21" y2="12"></line>
+              </svg>
+            </button>
+            <button class="q-icon-btn" data-base-class="q-icon-btn" title="Mudo" onclick="triggerAction('vol_mute', this)">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>
+                <line x1="22" y1="9" x2="16" y2="15"></line>
+                <line x1="16" y1="9" x2="22" y2="15"></line>
+              </svg>
+            </button>
+            <button class="q-icon-btn" data-base-class="q-icon-btn" title="Aumentar Volume" onclick="triggerAction('vol_up', this)">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>
+                <line x1="18" y1="9" x2="18" y2="15"></line>
+                <line x1="15" y1="12" x2="21" y2="12"></line>
+              </svg>
+            </button>
+            <span class="vol-pill" id="mediaVolLabel">Volume: --%</span>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ABA 4: CLIMA LINDA-A-VELHA -->
+    <div class="view" id="viewWeather">
+      <div class="weather-hero" id="weatherHero">
+        <div class="weather-hero-left">
+          <div class="w-city" id="wCity">Linda-a-Velha, Oeiras · Portugal</div>
+          <div class="w-temp-big" id="wTemp">--°C</div>
+          <div class="w-desc" id="wDesc">A carregar previsão...</div>
+        </div>
+        <div class="weather-hero-right" id="wDetails">
+          Sensação térmica: --°C<br>
+          Umidade: --%<br>
+          Vento: -- km/h
+        </div>
+      </div>
+      <div class="forecast-row" id="forecastRow"></div>
+    </div>
+
+    <!-- ABA 5: RELÓGIO ECHO SHOW -->
+    <div class="view" id="viewClock">
+      <div class="standby-box" id="standbyBox">
+        <div class="standby-inner">
+          <div class="standby-time" id="bigClock">--:--</div>
+          <div class="standby-date" id="bigDate">---</div>
+          <div class="standby-stats">
+            <span id="standbyWeather">Linda-a-Velha: --°C</span>
+            <span id="standbyCpu">CPU: --%</span>
+            <span id="standbyTemp">Temp: --°C</span>
+            <span id="standbyRam">RAM: --%</span>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    var DIAS = ["Dom", "Seg", "Ter", "Qua", "Qui", "Sex", "Sáb"];
+    var MESES = ["Jan", "Fev", "Mar", "Abr", "Mai", "Jun", "Jul", "Ago", "Set", "Out", "Nov", "Dez"];
+    var TABS = ["deck", "monitor", "media", "weather", "clock"];
+    var currentTab = "deck";
+    var autoEnabled = false;
+    var autoTimer = null;
+    var buttonCount = 12;
+
+    var SVG_PLAY = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="6 4 20 12 6 20 6 4"></polygon></svg>';
+    var SVG_PAUSE = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="4" width="4" height="16"></rect><rect x="14" y="4" width="4" height="16"></rect></svg>';
+
+    function pad2(n) {
+      return n < 10 ? "0" + n : "" + n;
+    }
+
+    function fitLayout() {
+      var winH = window.innerHeight || document.documentElement.clientHeight || 600;
+      var winW = window.innerWidth || document.documentElement.clientWidth || 1024;
+      var topbar = document.getElementById("topbar");
+      var mainArea = document.getElementById("mainArea");
+      var topH = topbar ? topbar.offsetHeight : 58;
+      var availH = Math.max(240, winH - topH);
+      mainArea.style.height = availH + "px";
+
+      var innerH = availH - 12;
+
+      // 1. Deck: preencher toda a altura + aumentar ícones dos apps dinamicamente
+      var bottombar = document.getElementById("bottombar");
+      var botH = bottombar ? bottombar.offsetHeight : 58;
+      var cols = (winW <= 780) ? 3 : 4;
+      var rows = Math.max(1, Math.ceil(buttonCount / cols));
+      var gridAvail = innerH - botH - 6;
+      var btnH = Math.max(78, Math.floor(gridAvail / rows) - 6);
+      var iconSize = Math.max(48, Math.min(86, Math.floor(btnH * 0.62)));
+
+      var deckBtns = document.getElementsByClassName("deck-btn");
+      for (var i = 0; i < deckBtns.length; i++) {
+        deckBtns[i].style.height = btnH + "px";
+      }
+      var appIcons = document.getElementsByClassName("app-icon");
+      for (var a = 0; a < appIcons.length; a++) {
+        appIcons[a].style.width = iconSize + "px";
+        appIcons[a].style.height = iconSize + "px";
+      }
+      var badges = document.getElementsByClassName("badge");
+      for (var b = 0; b < badges.length; b++) {
+        badges[b].style.width = iconSize + "px";
+        badges[b].style.height = iconSize + "px";
+        badges[b].style.lineHeight = iconSize + "px";
+      }
+
+      // 2. Monitor
+      var monRows = (winW <= 780) ? 4 : 2;
+      var cardH = Math.max(100, Math.floor(innerH / monRows) - 10);
+      var cards = document.getElementsByClassName("card");
+      for (var j = 0; j < cards.length; j++) {
+        cards[j].style.height = cardH + "px";
+      }
+
+      // 3. Mídia
+      var mediaBox = document.getElementById("mediaBox");
+      if (mediaBox) {
+        mediaBox.style.height = (innerH - 2) + "px";
+      }
+
+      // 4. Clima
+      var hero = document.getElementById("weatherHero");
+      var heroH = Math.max(150, Math.floor(innerH * 0.52));
+      if (hero) {
+        hero.style.height = heroH + "px";
+      }
+      var forecastRows = (winW <= 780) ? 2 : 1;
+      var fH = Math.max(120, Math.floor((innerH - heroH - 12) / forecastRows) - 8);
+      var fCards = document.getElementsByClassName("forecast-card");
+      for (var k = 0; k < fCards.length; k++) {
+        fCards[k].style.height = fH + "px";
+      }
+
+      // 5. Relógio
+      var standby = document.getElementById("standbyBox");
+      if (standby) {
+        standby.style.height = (innerH - 2) + "px";
+      }
+    }
+
+    function updateClocks() {
+      var now = new Date();
+      var hh = pad2(now.getHours());
+      var mm = pad2(now.getMinutes());
+      var ss = pad2(now.getSeconds());
+      var dateStr = DIAS[now.getDay()] + ", " + pad2(now.getDate()) + " " + MESES[now.getMonth()] + " " + now.getFullYear();
+
+      document.getElementById("topClock").innerHTML = hh + ":" + mm + ":" + ss;
+      document.getElementById("topDate").innerHTML = dateStr;
+      document.getElementById("bigClock").innerHTML = hh + ":" + mm;
+      document.getElementById("bigDate").innerHTML = dateStr;
+    }
+
+    function selectTab(name, userClick) {
+      if (userClick && autoEnabled) {
+        toggleAuto();
+      }
+      currentTab = name;
+      var views = {
+        deck: "viewDeck",
+        monitor: "viewMonitor",
+        media: "viewMedia",
+        weather: "viewWeather",
+        clock: "viewClock"
+      };
+      var tabs = {
+        deck: "tabDeck",
+        monitor: "tabMonitor",
+        media: "tabMedia",
+        weather: "tabWeather",
+        clock: "tabClock"
+      };
+      for (var i = 0; i < TABS.length; i++) {
+        var k = TABS[i];
+        document.getElementById(views[k]).className = (k === name) ? "view active" : "view";
+        document.getElementById(tabs[k]).className = (k === name) ? "icon-btn active" : "icon-btn";
+      }
+      fitLayout();
+    }
+
+    function toggleAuto() {
+      autoEnabled = !autoEnabled;
+      var btn = document.getElementById("btnAuto");
+      if (autoEnabled) {
+        btn.className = "icon-btn auto-on";
+        autoTimer = setInterval(function() {
+          var idx = 0;
+          for (var i = 0; i < TABS.length; i++) {
+            if (TABS[i] === currentTab) { idx = i; break; }
+          }
+          var next = TABS[(idx + 1) % TABS.length];
+          selectTab(next, false);
+        }, 7000);
+      } else {
+        btn.className = "icon-btn";
+        if (autoTimer) {
+          clearInterval(autoTimer);
+          autoTimer = null;
+        }
+      }
+    }
+
+    function toggleFullscreen() {
+      var doc = document;
+      var el = doc.documentElement;
+      var isFull = doc.fullscreenElement || doc.webkitFullscreenElement || doc.mozFullScreenElement;
+      var btn = doc.getElementById("btnFull");
+
+      if (!isFull) {
+        var req = el.requestFullscreen || el.webkitRequestFullscreen || el.webkitRequestFullScreen || el.mozRequestFullScreen;
+        if (req) {
+          req.call(el);
+          btn.className = "icon-btn active";
+          setTimeout(fitLayout, 200);
+        } else {
+          document.getElementById("statusMsg").innerHTML = "Use Adicionar à tela inicial";
+        }
+      } else {
+        var exit = doc.exitFullscreen || doc.webkitExitFullscreen || doc.webkitCancelFullScreen || doc.mozCancelFullScreen;
+        if (exit) {
+          exit.call(doc);
+        }
+        btn.className = "icon-btn";
+        setTimeout(fitLayout, 200);
+      }
+    }
+
+    function refreshAll() {
+      window.location.replace(window.location.pathname + "?_r=" + new Date().getTime());
+    }
+
+    function xhrGet(url, cb) {
+      var xhr = new XMLHttpRequest();
+      xhr.open("GET", url + "?_t=" + new Date().getTime(), true);
+      xhr.timeout = 6000;
+      xhr.onreadystatechange = function() {
+        if (xhr.readyState === 4) {
+          if (xhr.status >= 200 && xhr.status < 300) {
+            try {
+              cb(null, JSON.parse(xhr.responseText));
+            } catch (e) {
+              cb(e, null);
+            }
+          } else {
+            cb(new Error("HTTP " + xhr.status), null);
+          }
+        }
+      };
+      xhr.send();
+    }
+
+    function xhrPost(url, payload, cb) {
+      var xhr = new XMLHttpRequest();
+      xhr.open("POST", url, true);
+      xhr.setRequestHeader("Content-Type", "application/json; charset=utf-8");
+      xhr.timeout = 6000;
+      xhr.onreadystatechange = function() {
+        if (xhr.readyState === 4) {
+          try {
+            cb(null, JSON.parse(xhr.responseText));
+          } catch (e) {
+            cb(e, null);
+          }
+        }
+      };
+      xhr.send(JSON.stringify(payload));
+    }
+
+    function setBarColor(el, pct) {
+      var color = "#10b981";
+      if (pct >= 80) color = "#ef4444";
+      else if (pct >= 55) color = "#f59e0b";
+      el.style.width = Math.max(0, Math.min(100, pct)) + "%";
+      el.style.backgroundColor = color;
+    }
+
+    function triggerAction(id, el) {
+      if (el) {
+        el.className = el.className + " pressed";
+      }
+      document.getElementById("statusMsg").innerHTML = "A executar...";
+      xhrPost("/api/action", { id: id }, function(err, res) {
+        if (el) {
+          var base = el.getAttribute("data-base-class") || "deck-btn";
+          if (!err && res && res.ok) {
+            el.className = base + " ok-flash";
+          } else {
+            el.className = base + " err-flash";
+          }
+          setTimeout(function() {
+            el.className = base;
+          }, 500);
+        }
+        if (err || !res) {
+          document.getElementById("statusMsg").innerHTML = "Erro Mac";
+        } else {
+          document.getElementById("statusMsg").innerHTML = res.message || "OK";
+        }
+        if (id.indexOf("media_") === 0 || id.indexOf("vol_") === 0) {
+          setTimeout(refreshMedia, 350);
+        }
+      });
+    }
+
+    function renderConfig(cfg) {
+      var grid = document.getElementById("deckGrid");
+      var html = "";
+      var buttons = cfg.buttons || [];
+      buttonCount = buttons.length || 12;
+      for (var i = 0; i < buttons.length; i++) {
+        var b = buttons[i];
+        var iconHtml = "";
+        if (b.icon) {
+          iconHtml = '<img class="app-icon" src="' + b.icon + '" alt="" onerror="this.style.display=\'none\';this.nextSibling.style.display=\'inline-block\';">' +
+            '<div class="badge" style="display:none;background-color:' + (b.color || '#2563eb') + ';">' + (b.badge || 'APP') + '</div>';
+        } else {
+          iconHtml = '<div class="badge" style="background-color:' + (b.color || '#2563eb') + ';">' + (b.badge || 'APP') + '</div>';
+        }
+        html += '<div class="deck-btn-wrap">' +
+          '<div class="deck-btn" role="button" data-base-class="deck-btn" onclick="triggerAction(\'' + b.id + '\', this)">' +
+            '<div class="deck-btn-inner">' +
+              iconHtml +
+              '<div class="btn-title">' + b.label + '</div>' +
+            '</div>' +
+          '</div>' +
+        '</div>';
+      }
+      grid.innerHTML = html;
+      fitLayout();
+    }
+
+    function refreshMetrics() {
+      xhrGet("/api/metrics", function(err, m) {
+        if (err || !m) return;
+        var cpu = m.cpu_pct !== undefined ? m.cpu_pct : 0;
+        var ram = m.ram || { pct: 0, used_gb: 0, total_gb: 0 };
+        var disk = m.disk || { pct: 0, used_gb: 0, total_gb: 0 };
+        var temps = m.temps || {};
+        var tempTxt = (temps.cpu_c !== null && temps.cpu_c !== undefined) ? (temps.cpu_c + "°C") : "N/D";
+
+        document.getElementById("pillTemp").innerHTML = tempTxt;
+        document.getElementById("pillCpu").innerHTML = cpu + "%";
+        document.getElementById("pillRam").innerHTML = ram.pct + "%";
+
+        document.getElementById("monCpu").innerHTML = cpu + "%";
+        setBarColor(document.getElementById("barCpu"), cpu);
+        document.getElementById("monLoad").innerHTML = "Load: " + (m.load || "-") + " · Uptime: " + (m.uptime || "-");
+
+        document.getElementById("monTemp").innerHTML = tempTxt;
+        var tempPct = (temps.cpu_c !== null && temps.cpu_c !== undefined) ? Math.min(100, (temps.cpu_c / 100) * 100) : 0;
+        setBarColor(document.getElementById("barTemp"), tempPct);
+        var maxStr = (temps.cpu_max_c !== null && temps.cpu_max_c !== undefined) ? (temps.cpu_max_c + "°C") : "N/D";
+        var ssdStr = (temps.ssd_c !== null && temps.ssd_c !== undefined) ? (temps.ssd_c + "°C") : "N/D";
+        var batStr = (temps.battery_c !== null && temps.battery_c !== undefined) ? (temps.battery_c + "°C") : "N/D";
+        document.getElementById("monTempSub").innerHTML = "Máx CPU: " + maxStr + " · SSD: " + ssdStr + " · Bateria: " + batStr;
+
+        document.getElementById("monRam").innerHTML = ram.pct + "%";
+        setBarColor(document.getElementById("barRam"), ram.pct);
+        document.getElementById("monRamSub").innerHTML = ram.used_gb + " / " + ram.total_gb + " GB em uso";
+
+        document.getElementById("monDisk").innerHTML = disk.pct + "%";
+        setBarColor(document.getElementById("barDisk"), disk.pct);
+        document.getElementById("monDiskSub").innerHTML = disk.used_gb + " / " + disk.total_gb + " GB usados";
+
+        document.getElementById("standbyCpu").innerHTML = "CPU: " + cpu + "%";
+        document.getElementById("standbyTemp").innerHTML = "Temp: " + tempTxt;
+        document.getElementById("standbyRam").innerHTML = "RAM: " + ram.pct + "%";
+      });
+    }
+
+    function refreshMedia() {
+      xhrGet("/api/media", function(err, md) {
+        if (err || !md) return;
+        var title = md.title || "Nada em reprodução";
+        var artist = md.artist || "";
+        var src = md.source ? md.source : "MÍDIA DO MAC";
+
+        document.getElementById("footerTrack").innerHTML = title;
+        document.getElementById("footerArtist").innerHTML = artist || "Toque para abrir o player";
+
+        document.getElementById("mediaSource").innerHTML = src;
+        document.getElementById("mediaTitle").innerHTML = title;
+        document.getElementById("mediaArtist").innerHTML = artist;
+
+        var playSvg = md.playing ? SVG_PAUSE : SVG_PLAY;
+        document.getElementById("btnFooterPlay").innerHTML = playSvg;
+        document.getElementById("btnBigPlay").innerHTML = playSvg;
+
+        var volTxt = "Volume: --";
+        if (md.muted) {
+          volTxt = "Volume: Mudo";
+        } else if (md.volume !== null && md.volume !== undefined) {
+          volTxt = "Volume: " + md.volume + "%";
+        }
+        document.getElementById("mediaVolLabel").innerHTML = volTxt;
+      });
+    }
+
+    function formatDayLabel(isoDate, idx) {
+      if (idx === 0) return "Hoje";
+      if (idx === 1) return "Amanhã";
+      var p = isoDate.split("-");
+      if (p.length === 3) {
+        var d = new Date(parseInt(p[0], 10), parseInt(p[1], 10) - 1, parseInt(p[2], 10));
+        return DIAS[d.getDay()] + " " + p[2] + "/" + p[1];
+      }
+      return isoDate;
+    }
+
+    function refreshWeather() {
+      xhrGet("/api/weather", function(err, w) {
+        if (err || !w || !w.ok || !w.current) {
+          document.getElementById("wDesc").innerHTML = "Sem ligação à previsão (verifique internet no Mac)";
+          return;
+        }
+        var c = w.current;
+        document.getElementById("standbyWeather").innerHTML = "Linda-a-Velha: " + c.icon + " " + c.temp_c + "°C";
+
+        document.getElementById("wCity").innerHTML = w.location + " · Portugal";
+        document.getElementById("wTemp").innerHTML = c.icon + " " + c.temp_c + "°C";
+        document.getElementById("wDesc").innerHTML = c.desc;
+        document.getElementById("wDetails").innerHTML =
+          "Sensação térmica: <b>" + c.feels_c + "°C</b><br>" +
+          "Umidade relativa: <b>" + c.humidity + "%</b><br>" +
+          "Vento: <b>" + c.wind_kmh + " km/h</b>";
+
+        var row = document.getElementById("forecastRow");
+        var fhtml = "";
+        var days = w.daily || [];
+        for (var i = 0; i < days.length; i++) {
+          var d = days[i];
+          fhtml += '<div class="forecast-cell">' +
+            '<div class="forecast-card"><div class="forecast-card-inner">' +
+              '<div class="f-day">' + formatDayLabel(d.date, i) + '</div>' +
+              '<div class="f-icon">' + d.icon + '</div>' +
+              '<div class="f-temps">' + d.min_c + '° / ' + d.max_c + '°</div>' +
+              '<div class="f-desc">' + d.desc + '</div>' +
+            '</div></div>' +
+          '</div>';
+        }
+        row.innerHTML = fhtml;
+        fitLayout();
+      });
+    }
+
+    window.onresize = fitLayout;
+    if (document.addEventListener) {
+      document.addEventListener("fullscreenchange", fitLayout, false);
+      document.addEventListener("webkitfullscreenchange", fitLayout, false);
+    }
+
+    updateClocks();
+    fitLayout();
+    setInterval(updateClocks, 1000);
+
+    xhrGet("/api/config", function(err, cfg) {
+      if (!err && cfg) {
+        renderConfig(cfg);
+      }
+    });
+
+    refreshMetrics();
+    refreshMedia();
+    refreshWeather();
+    setInterval(refreshMetrics, 2500);
+    setInterval(refreshMedia, 3000);
+    setInterval(refreshWeather, 600000);
+  </script>
+</body>
+</html>

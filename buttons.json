@@ -1,0 +1,182 @@
+{
+  "title": "Mac Deck · SM-T110",
+  "weather": {
+    "label": "Linda-a-Velha, Oeiras",
+    "latitude": 38.7117,
+    "longitude": -9.2422
+  },
+  "buttons": [
+    {
+      "id": "vscode",
+      "label": "VS Code",
+      "sublabel": "Editor",
+      "badge": "VS",
+      "icon": "/icons/vscode.png",
+      "color": "#007ACC",
+      "type": "app",
+      "target": "Visual Studio Code"
+    },
+    {
+      "id": "claude",
+      "label": "Claude",
+      "sublabel": "IA Desktop",
+      "badge": "CL",
+      "icon": "/icons/claude.png",
+      "color": "#D97757",
+      "type": "app",
+      "target": "Claude"
+    },
+    {
+      "id": "copilot",
+      "label": "Copilot",
+      "sublabel": "GitHub",
+      "badge": "CP",
+      "icon": "/icons/copilot.png",
+      "color": "#6E40C9",
+      "type": "app",
+      "target": "GitHub Copilot"
+    },
+    {
+      "id": "antigravity",
+      "label": "Antigravity",
+      "sublabel": "App",
+      "badge": "AG",
+      "icon": "/icons/antigravity.png",
+      "color": "#1E88E5",
+      "type": "app",
+      "target": "Antigravity"
+    },
+    {
+      "id": "antigravity_ide",
+      "label": "Antigravity IDE",
+      "sublabel": "IDE",
+      "badge": "ID",
+      "icon": "/icons/antigravity_ide.png",
+      "color": "#00ACC1",
+      "type": "app",
+      "target": "Antigravity IDE"
+    },
+    {
+      "id": "codex",
+      "label": "Codex",
+      "sublabel": "OpenAI",
+      "badge": "CX",
+      "icon": "/icons/codex.png",
+      "color": "#10A37F",
+      "type": "multi",
+      "targets": [
+        {"type": "app", "target": "Codex"},
+        {"type": "cli_terminal", "target": "codex"},
+        {"type": "app", "target": "ChatGPT"},
+        {"type": "url", "target": "https://chatgpt.com/codex"}
+      ]
+    },
+    {
+      "id": "opencode",
+      "label": "OpenCode",
+      "sublabel": "Coding",
+      "badge": "OC",
+      "icon": "/icons/opencode.png",
+      "color": "#43A047",
+      "type": "app",
+      "target": "OpenCode"
+    },
+    {
+      "id": "freebuff",
+      "label": "Freebuff",
+      "sublabel": "App / CLI",
+      "badge": "FB",
+      "icon": "/icons/freebuff.png",
+      "color": "#FB8C00",
+      "type": "multi",
+      "targets": [
+        {"type": "app", "target": "Freebuff"},
+        {"type": "cli_terminal", "target": "/opt/homebrew/bin/freebuff"}
+      ]
+    },
+    {
+      "id": "chrome",
+      "label": "Chrome",
+      "sublabel": "Browser",
+      "badge": "CH",
+      "icon": "/icons/chrome.png",
+      "color": "#4285F4",
+      "type": "app",
+      "target": "Google Chrome"
+    },
+    {
+      "id": "teams",
+      "label": "Teams",
+      "sublabel": "Reuniões",
+      "badge": "TM",
+      "icon": "/icons/teams.png",
+      "color": "#5B5FC7",
+      "type": "app",
+      "target": "Microsoft Teams"
+    },
+    {
+      "id": "outlook",
+      "label": "Outlook",
+      "sublabel": "E-mail",
+      "badge": "OL",
+      "icon": "/icons/outlook.png",
+      "color": "#0078D4",
+      "type": "app",
+      "target": "Microsoft Outlook"
+    },
+    {
+      "id": "whatsapp",
+      "label": "WhatsApp",
+      "sublabel": "Mensagens",
+      "badge": "WA",
+      "icon": "/icons/whatsapp.png",
+      "color": "#25D366",
+      "type": "app",
+      "target": "WhatsApp"
+    }
+  ],
+  "quick_actions": [
+    {
+      "id": "vol_down",
+      "label": "Vol -",
+      "type": "osascript",
+      "script": "set volume output volume ((output volume of (get volume settings)) - 10)"
+    },
+    {
+      "id": "vol_mute",
+      "label": "Mute",
+      "type": "osascript",
+      "script": "set volume output muted not (output muted of (get volume settings))"
+    },
+    {
+      "id": "vol_up",
+      "label": "Vol +",
+      "type": "osascript",
+      "script": "set volume output volume ((output volume of (get volume settings)) + 10)"
+    },
+    {
+      "id": "media_prev",
+      "label": "Anterior",
+      "type": "media_key",
+      "key": "prev"
+    },
+    {
+      "id": "media_play_pause",
+      "label": "Play / Pause",
+      "type": "media_key",
+      "key": "play_pause"
+    },
+    {
+      "id": "media_next",
+      "label": "Próxima",
+      "type": "media_key",
+      "key": "next"
+    },
+    {
+      "id": "terminal",
+      "label": "Terminal",
+      "type": "app",
+      "target": "Terminal"
+    }
+  ]
+}
