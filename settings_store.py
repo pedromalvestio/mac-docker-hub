@@ -1,10 +1,12 @@
-"""Preferências locais do app (URL do calendário, local do tempo, fuso horário).
+"""Preferências locais do app (calendários, local do tempo, fuso horário).
 
 Ficam em `settings.json` ao lado do buttons.json (modo 600, escrita atómica).
-O URL do calendário é um segredo: nunca é devolvido por nenhuma API.
+Os URLs dos calendários são segredos: nunca são devolvidos por nenhuma API.
 """
 import json
 import os
+import re
+import secrets
 import tempfile
 import threading
 import zoneinfo
@@ -12,7 +14,42 @@ import zoneinfo
 DEFAULT_WEATHER = {"label": "Linda-a-Velha, Oeiras", "latitude": 38.7117, "longitude": -9.2422}
 DEFAULT_TZ = "Europe/Lisbon"
 
+MAX_CALENDARS = 6
+CAL_PALETTE = ("#3b82f6", "#10b981", "#f59e0b", "#ec4899", "#8b5cf6", "#ef4444")
+_ID_RE = re.compile(r"^[a-z0-9_-]{1,24}$")
+
 _TZ_CACHE = None
+
+
+def _clean_calendar(c, need_url=True):
+    """Valida um calendário {id?, name, color, url}; levanta ValueError (PT, sem o URL)."""
+    if not isinstance(c, dict):
+        raise ValueError("Calendário inválido")
+    name = c.get("name")
+    if not isinstance(name, str) or not (1 <= len(name.strip()) <= 30):
+        raise ValueError("O nome do calendário deve ter entre 1 e 30 caracteres")
+    color = c.get("color")
+    if color not in CAL_PALETTE:
+        raise ValueError("Cor inválida")
+    out = {"name": name.strip(), "color": color}
+    if need_url or "url" in c:
+        out["url"] = _clean_url(c.get("url"))
+    if "id" in c:
+        if not isinstance(c["id"], str) or not _ID_RE.match(c["id"]):
+            raise ValueError("Identificador de calendário inválido")
+        out["id"] = c["id"]
+    return out
+
+
+def _clean_url(u):
+    if not isinstance(u, str):
+        raise ValueError("Link do calendário inválido")
+    u = u.strip()
+    if not u.lower().startswith("https://"):
+        raise ValueError("O link do calendário tem de começar por https://")
+    if len(u) > 4096:
+        raise ValueError("Link do calendário demasiado longo")
+    return u
 
 
 def available_timezones():
@@ -76,8 +113,14 @@ class SettingsStore:
         except Exception:
             data = {}
         changed = False
-        if not isinstance(data.get("ics_url"), str):
-            data["ics_url"] = self._legacy_ics()
+        if not isinstance(data.get("calendars"), list):
+            old = data.get("ics_url") if isinstance(data.get("ics_url"), str) else self._legacy_ics()
+            old = (old or "").strip()
+            data["calendars"] = ([{"id": "work", "name": "Trabalho", "color": CAL_PALETTE[0], "url": old}]
+                                 if old else [])
+            changed = True
+        if "ics_url" in data:
+            del data["ics_url"]
             changed = True
         w = data.get("weather")
         if not (isinstance(w, dict) and isinstance(w.get("label"), str)
@@ -126,16 +169,18 @@ class SettingsStore:
     @staticmethod
     def _validate(partial):
         out = {}
-        if "ics_url" in partial:
-            u = partial["ics_url"]
-            if not isinstance(u, str):
-                raise ValueError("Link do calendário inválido")
-            u = u.strip()
-            if u and not u.lower().startswith("https://"):
-                raise ValueError("O link do calendário tem de começar por https://")
-            if len(u) > 4096:
-                raise ValueError("Link do calendário demasiado longo")
-            out["ics_url"] = u
+        if "calendars" in partial:
+            cals = partial["calendars"]
+            if not isinstance(cals, list) or len(cals) > MAX_CALENDARS:
+                raise ValueError("No máximo %d calendários" % MAX_CALENDARS)
+            clean, seen = [], set()
+            for c in cals:
+                cc = _clean_calendar(c)
+                if not cc.get("id") or cc["id"] in seen:
+                    raise ValueError("Identificador de calendário inválido")
+                seen.add(cc["id"])
+                clean.append({"id": cc["id"], "name": cc["name"], "color": cc["color"], "url": cc["url"]})
+            out["calendars"] = clean
         if "weather" in partial:
             w = partial["weather"]
             if not isinstance(w, dict):
@@ -177,6 +222,47 @@ class SettingsStore:
                 except Exception:
                     pass
         return self.get()
+
+    # -- calendários --
+    @staticmethod
+    def _new_id(existing):
+        while True:
+            i = "c" + secrets.token_hex(4)
+            if i not in existing:
+                return i
+
+    def calendars(self):
+        """Lista completa (com URLs) — só para uso interno do servidor."""
+        return self.get().get("calendars", [])
+
+    def add_calendar(self, c):
+        cc = _clean_calendar(c)
+        cals = self.calendars()
+        if len(cals) >= MAX_CALENDARS:
+            raise ValueError("No máximo %d calendários" % MAX_CALENDARS)
+        cc["id"] = self._new_id({x["id"] for x in cals})
+        self.update({"calendars": cals + [cc]})
+        return cc["id"]
+
+    def update_calendar(self, cid, changes):
+        cals = self.calendars()
+        for x in cals:
+            if x["id"] == cid:
+                merged = dict(x)
+                for k in ("name", "color", "url"):
+                    if changes.get(k) is not None:
+                        merged[k] = changes[k]
+                x.update(_clean_calendar(merged))
+                self.update({"calendars": cals})
+                return
+        raise ValueError("Calendário não encontrado")
+
+    def remove_calendar(self, cid):
+        cals = self.calendars()
+        rest = [x for x in cals if x["id"] != cid]
+        if len(rest) == len(cals):
+            raise ValueError("Calendário não encontrado")
+        self.update({"calendars": rest})
 
     def timezone(self):
         return self.get()["timezone"]

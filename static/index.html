@@ -207,10 +207,10 @@
     .ol-open:active { background-color: #1d4ed8; }
     .ol-cols { display: table; table-layout: fixed; width: 100%; }
     .ol-col { display: table-cell; vertical-align: top; }
-    .ol-col-meet { width: 40%; padding-right: 6px; }
-    .ol-col-mail { width: 60%; padding-left: 6px; }
+    .ol-col-meet { width: 66%; padding-right: 6px; }
+    .ol-col-mail { width: 34%; padding-left: 6px; }
     .ol-col-title { height: 28px; line-height: 28px; font-size: 14px; font-weight: bold; letter-spacing: 1px; color: #7f93b0; text-transform: uppercase; padding-left: 4px; }
-    .ol-list { position: relative; overflow: hidden; }
+    .ol-list { position: relative; overflow-x: hidden; overflow-y: auto; -webkit-overflow-scrolling: touch; }
     .ol-card {
       background-color: #131a26;
       border: 1px solid #1f2a3d;
@@ -222,9 +222,11 @@
     }
     .ol-card.unseen.mail { border-left-color: #3b82f6; }
     .ol-card.unseen.meeting { border-left-color: #f59e0b; }
+    .ol-card.mail { padding: 5px 8px; margin-bottom: 5px; }
     .ol-time { float: right; font-size: 12px; color: #7f93b0; margin-left: 8px; }
     .ol-title { font-size: 15px; font-weight: bold; color: #eef2f7; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
     .ol-sub { font-size: 13px; color: #9cb0c9; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .ol-card.mail .ol-sub { font-size: 12px; color: #7f93b0; }
     .ol-body { font-size: 13px; line-height: 17px; max-height: 34px; color: #7f93b0; overflow: hidden; text-overflow: ellipsis; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
     .ol-empty { padding: 18px 8px; font-size: 14px; color: #5d708c; }
 
@@ -252,14 +254,16 @@
     }
     .ag-join:active { background-color: #1d4ed8; }
     .ag-card.past { opacity: 0.45; }
-    .ag-card.now { border-left-color: #f59e0b; background-color: #1e1a12; }
+    .ag-card.now { background-color: #2a2110; border-top-color: #5c4513; border-right-color: #5c4513; border-bottom-color: #5c4513; }
     .ag-card.now .ag-lbl { color: #fbbf24; }
-    .ag-card.next { border-left-color: #3b82f6; background-color: #121d33; }
+    .ag-card.next { background-color: #14233f; border-top-color: #1f3a66; border-right-color: #1f3a66; border-bottom-color: #1f3a66; }
     .ag-card.next .ag-lbl { color: #60a5fa; }
+    .ag-legend { height: 24px; line-height: 24px; overflow: hidden; white-space: nowrap; padding-left: 4px; font-size: 12px; color: #9cb0c9; }
+    .ag-leg { display: inline-block; margin-right: 14px; }
+    .ag-dot { display: inline-block; width: 10px; height: 10px; border-radius: 5px; margin-right: 5px; }
     .ag-card.tent { border-left-style: dashed; border-top-style: dashed; border-right-style: dashed; border-bottom-style: dashed; }
     .ag-card.tent .ag-title { color: #b6c3d6; font-weight: normal; }
     .ag-card.free { opacity: 0.6; }
-    .ol-rem-title { display: none; }
     .clk-next {
       margin-top: 14px;
       font-size: 18px;
@@ -1262,11 +1266,13 @@
           <circle cx="18" cy="16" r="3"></circle>
         </svg>
       </button>
-      <!-- Outlook -->
-      <button class="icon-btn" id="tabOutlook" title="Outlook" onclick="selectTab('outlook', true)">
+      <!-- Agenda (id interno: outlook) -->
+      <button class="icon-btn" id="tabOutlook" title="Agenda" onclick="selectTab('outlook', true)">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-          <rect x="3" y="5" width="18" height="14" rx="2"></rect>
-          <polyline points="3 7 12 13 21 7"></polyline>
+          <rect x="3" y="4" width="18" height="18" rx="2"></rect>
+          <line x1="16" y1="2" x2="16" y2="6"></line>
+          <line x1="8" y1="2" x2="8" y2="6"></line>
+          <line x1="3" y1="10" x2="21" y2="10"></line>
         </svg>
         <span class="ol-badge" id="olBadge"></span>
       </button>
@@ -1511,10 +1517,9 @@
         </div>
         <div class="ol-cols" id="olCols">
           <div class="ol-col ol-col-meet">
-            <div class="ol-col-title">Reuniões · Hoje</div>
+            <div class="ol-col-title">Agenda · Hoje</div>
+            <div class="ag-legend" id="agLegend" style="display:none;"></div>
             <div class="ol-list" id="agList"></div>
-            <div class="ol-col-title ol-rem-title" id="olRemTitle">Lembretes</div>
-            <div class="ol-list" id="olListMeet"></div>
           </div>
           <div class="ol-col ol-col-mail">
             <div class="ol-col-title">E-mails</div>
@@ -1953,16 +1958,30 @@
 
     (function() {
       var area = document.getElementById("mainArea");
-      var sx = 0, sy = 0, active = false, done = false, lastTouch = 0, mouseDown = false;
+      var sx = 0, sy = 0, active = false, done = false, lastTouch = 0, mouseDown = false, inList = false;
 
-      function begin(x, y) {
+      function inScrollList(el) {
+        while (el && el !== area) {
+          if (el.className && typeof el.className === "string" && (" " + el.className + " ").indexOf(" ol-list ") >= 0) return true;
+          el = el.parentNode;
+        }
+        return false;
+      }
+      function begin(x, y, target) {
         sx = x; sy = y; active = true; done = false;
+        inList = inScrollList(target);
       }
       function move(x, y, e) {
         if (!active || done) return;
         var dx = x - sx, dy = y - sy;
         var adx = Math.abs(dx), ady = Math.abs(dy);
-        if (adx > 12 && adx > ady && e && e.preventDefault) {
+        // Dentro de uma lista com scroll, um gesto sobretudo vertical não é um swipe de página
+        if (inList && ady > 8 && ady >= adx) {
+          active = false;
+          return;
+        }
+        // só bloqueia o comportamento do browser em gestos claramente horizontais
+        if (adx > 12 && adx > 1.5 * ady && e && e.preventDefault) {
           e.preventDefault();
         }
         if (adx > 70 && adx > 1.5 * ady) {
@@ -1978,7 +1997,7 @@
       area.addEventListener("touchstart", function(e) {
         lastTouch = new Date().getTime();
         if (e.touches && e.touches.length === 1) {
-          begin(e.touches[0].clientX, e.touches[0].clientY);
+          begin(e.touches[0].clientX, e.touches[0].clientY, e.target);
         } else {
           active = false;
         }
@@ -1995,7 +2014,7 @@
       area.addEventListener("mousedown", function(e) {
         if (new Date().getTime() - lastTouch < 800) return;
         mouseDown = true;
-        begin(e.clientX, e.clientY);
+        begin(e.clientX, e.clientY, e.target);
       }, false);
       area.addEventListener("mousemove", function(e) {
         if (!mouseDown) return;
@@ -2104,57 +2123,64 @@
       xhr.send();
     }
 
-    function olRenderList(listId, kind, emptyMsg, limit) {
+    var olUserT = 0;
+    var agUserT = 0;
+
+    function olTouched(t) {
+      return new Date().getTime() - t < 60000;
+    }
+
+    function olRenderList(listId, kind, emptyMsg) {
       var list = document.getElementById(listId);
+      var keep = olTouched(olUserT) ? list.scrollTop : 0;
       while (list.firstChild) list.removeChild(list.firstChild);
       var n = 0;
       for (var i = 0; i < olAlerts.length; i++) {
         var a = olAlerts[i];
         if (a.kind !== kind) continue;
-        if (limit && n >= limit) break;
         n++;
         var unseen = a.id > olDotSeen;
         var card = olMk("div", "ol-card " + kind + (unseen ? " unseen" : ""));
-        card.appendChild(olMk("div", "ol-time", olWhen(a)));
-        card.appendChild(olMk("div", "ol-title", a.title || "(sem título)"));
-        if (a.subtitle) card.appendChild(olMk("div", "ol-sub", a.subtitle));
-        if (a.body) card.appendChild(olMk("div", "ol-body", a.body));
+        // e-mail: assunto (negrito) + "remetente · HH:MM"
+        var subject = a.subtitle || a.title || "(sem título)";
+        var sender = a.subtitle ? (a.title || "") : "";
+        card.appendChild(olMk("div", "ol-title", subject));
+        card.appendChild(olMk("div", "ol-sub", (sender ? sender + " · " : "") + olWhen(a)));
         list.appendChild(card);
       }
       if (n === 0 && emptyMsg) list.appendChild(olMk("div", "ol-empty", emptyMsg));
+      list.scrollTop = keep;
     }
 
-    function olHideOverflow(list, h) {
-      var kids = list.childNodes;
-      var j;
-      for (j = 0; j < kids.length; j++) kids[j].style.visibility = "visible";
-      for (j = 0; j < kids.length; j++) {
-        if (kids[j].offsetTop + kids[j].offsetHeight > h + 1) kids[j].style.visibility = "hidden";
+    var agLegendSig = "";
+
+    function agRenderLegend() {
+      var box = document.getElementById("agLegend");
+      var cals = (agCals && agCals.length > 1) ? agCals : [];
+      var sig = "";
+      var i;
+      for (i = 0; i < cals.length; i++) sig += cals[i].id + "|" + cals[i].name + "|" + cals[i].color + ";";
+      if (sig === agLegendSig) return;
+      agLegendSig = sig;
+      while (box.firstChild) box.removeChild(box.firstChild);
+      for (i = 0; i < cals.length; i++) {
+        var it = olMk("span", "ag-leg");
+        var dot = olMk("span", "ag-dot");
+        dot.style.backgroundColor = cals[i].color;
+        it.appendChild(dot);
+        it.appendChild(document.createTextNode(cals[i].name));
+        box.appendChild(it);
       }
+      box.style.display = cals.length ? "block" : "none";
     }
 
     function olFitCards() {
       var mail = document.getElementById("olListMail");
       mail.style.height = olListH + "px";
-      olHideOverflow(mail, olListH);
-      var rem = document.getElementById("olListMeet");
-      var remT = document.getElementById("olRemTitle");
-      var remH = 0;
-      if (rem.childNodes.length > 0) {
-        remT.style.display = "block";
-        rem.style.display = "block";
-        rem.style.height = "auto";
-        remH = rem.offsetHeight;
-        var maxRem = Math.floor(olListH * 0.45);
-        if (remH > maxRem) remH = maxRem;
-        rem.style.height = remH + "px";
-        olHideOverflow(rem, remH);
-        remH += 28;
-      } else {
-        remT.style.display = "none";
-        rem.style.display = "none";
-      }
-      agBuild(Math.max(70, olListH - remH));
+      agRenderLegend();
+      var leg = document.getElementById("agLegend");
+      var legH = (leg.style.display === "none") ? 0 : 24;
+      agBuild(Math.max(70, olListH - legH));
     }
 
     function olRenderPage() {
@@ -2171,13 +2197,16 @@
         }
         st.textContent = "A receber alertas do Outlook" + t;
         if (agStatus && agStatus.configured === false) {
-          st.textContent += " · Agenda: publique o calendário no Outlook (ver README)";
+          st.textContent += " · Agenda: adicione um calendário nas Preferências (ver README)";
+        } else if (agCals) {
+          for (var ci = 0; ci < agCals.length; ci++) {
+            if (!agCals[ci].ok) { st.textContent += " · Falha no calendário " + agCals[ci].name; break; }
+          }
         }
       } else if (olStatusObj) {
         st.className = "ol-head-l err";
         st.textContent = (olStatusObj.error || "Erro") + " — Ajustes › Privacidade e Segurança › Acesso total ao disco › Mac Tablet Deck";
       }
-      olRenderList("olListMeet", "meeting", "", 2);
       olRenderList("olListMail", "mail", "Sem e-mails recentes");
       olFitCards();
     }
@@ -2186,6 +2215,7 @@
     var agData = null;
     var agStatus = null;
     var agFetching = false;
+    var agCals = null;
 
     function agNowS() {
       return Math.floor(macNow() / 1000);
@@ -2229,7 +2259,7 @@
       if (e.status === "tentative") cls += " tent";
       if (e.status === "free") cls += " free";
       var card = olMk("div", cls);
-      card._rm = !!(e._past || e.all_day);
+      if (e.cal_color) card.style.borderLeftColor = e.cal_color;
       var row = olMk("div", "ag-row");
       var info = olMk("div", "ag-info");
       var tm = olMk("div", "ag-time", e.all_day ? "Dia inteiro" : e.start_str + "–" + e.end_str);
@@ -2253,9 +2283,32 @@
       return card;
     }
 
+    // Faz scroll para o evento a decorrer (ou o próximo), com um evento anterior visível por cima
+    function agAutoScroll(list, evs) {
+      var idx = -1;
+      var i;
+      for (i = 0; i < evs.length; i++) {
+        if (evs[i]._now) { idx = i; break; }
+      }
+      if (idx < 0) {
+        for (i = 0; i < evs.length; i++) {
+          if (evs[i]._next) { idx = i; break; }
+        }
+      }
+      if (idx < 0) {
+        // dia acabou: mostra o fim da lista
+        list.scrollTop = list.scrollHeight;
+        return;
+      }
+      var cards = list.childNodes;
+      var tgt = cards[idx > 0 ? idx - 1 : 0];
+      list.scrollTop = tgt ? tgt.offsetTop : 0;
+    }
+
     function agBuild(h) {
       var list = document.getElementById("agList");
       if (currentTab !== "outlook") return;
+      var keep = list.scrollTop;
       list.style.height = h + "px";
       while (list.firstChild) list.removeChild(list.firstChild);
       if (!agData) {
@@ -2266,37 +2319,39 @@
       var evs = agData;
       agClassify(evs);
       if (evs.length === 0) {
-        list.appendChild(olMk("div", "ol-empty", "Sem reuniões hoje"));
+        list.appendChild(olMk("div", "ol-empty", "Sem eventos hoje"));
         return;
       }
       var i;
       for (i = 0; i < evs.length; i++) list.appendChild(agMkCard(evs[i]));
-      // Se não cabe, tira do topo os eventos já passados / dia inteiro (nunca o atual/próximo)
-      while (list.childNodes.length > 1) {
-        var last = list.lastChild;
-        if (last.offsetTop + last.offsetHeight <= h + 1) break;
-        var first = list.firstChild;
-        if (!first._rm) break;
-        list.removeChild(first);
-      }
-      olHideOverflow(list, h);
+      if (olTouched(agUserT)) list.scrollTop = keep;
+      else agAutoScroll(list, evs);
     }
 
     function agUpdateClock() {
       var el = document.getElementById("clkNext");
       if (!el) return;
       var txt = "";
+      var col = "";
       if (agData) {
         var now = agNowS();
         for (var i = 0; i < agData.length; i++) {
           var e = agData[i];
           if (!e.all_day && e.start > now && e.status !== "free") {
             txt = "Próxima: " + e.start_str + " · " + (e.title || "");
+            col = (agCals && agCals.length > 1) ? (e.cal_color || "") : "";
             break;
           }
         }
       }
-      el.textContent = txt;
+      while (el.firstChild) el.removeChild(el.firstChild);
+      if (col) {
+        var dot = olMk("span", "ag-dot");
+        dot.style.backgroundColor = col;
+        dot.style.marginRight = "8px";
+        el.appendChild(dot);
+      }
+      el.appendChild(document.createTextNode(txt));
       el.style.display = txt ? "block" : "none";
     }
 
@@ -2307,6 +2362,7 @@
         agFetching = false;
         if (code !== 200 || !d || !d.ok) return;
         agStatus = d.status;
+        agCals = d.calendars || [];
         agData = (d.status && d.status.configured === false) ? null : (d.events || []);
         agUpdateClock();
         if (currentTab === "outlook") olRenderPage();
@@ -2334,6 +2390,8 @@
     }
 
     function olOnActivate() {
+      agUserT = 0;
+      olUserT = 0;
       olRenderPage();
       agPoll();
       olMarkSeen();
@@ -3339,6 +3397,20 @@
     setInterval(refreshWeather, 600000);
     olPoll();
     setInterval(olPoll, 4000);
+    (function() {
+      var marks = [["agList", "ag"], ["olListMail", "ol"]];
+      for (var m = 0; m < marks.length; m++) {
+        (function(id, kind) {
+          var el = document.getElementById(id);
+          function mark() {
+            var t = new Date().getTime();
+            if (kind === "ag") agUserT = t; else olUserT = t;
+          }
+          var evn = ["touchstart", "touchmove", "touchend", "mousedown", "wheel", "mousewheel"];
+          for (var k = 0; k < evn.length; k++) el.addEventListener(evn[k], mark, false);
+        })(marks[m][0], marks[m][1]);
+      }
+    })();
     agPoll();
     setInterval(agPoll, 60000);
     setInterval(function() { agUpdateClock(); }, 30000);

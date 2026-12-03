@@ -75,7 +75,7 @@ O menu mostra:
 
 O novo Outlook para Mac não pode ser automatizado e a Microsoft Graph pode estar bloqueada pela sua organização. Por isso o Deck lê a **base de notificações do macOS** (`~/Library/Group Containers/group.com.apple.usernoted/db2/db`) e mostra o que o Outlook notificou:
 
-- Página **Outlook** (ícone de envelope no topo, com contador de não vistos): reuniões à esquerda, e-mails à direita.
+- Página **Agenda** (ícone de calendário no topo, com contador de e-mails não vistos): agenda de hoje à esquerda (ver abaixo), e-mails recentes à direita. As notificações de reunião do Outlook já não aparecem na lista (a agenda cobre-as); os banners continuam.
 - **Banners** sobre qualquer página quando chega um alerta novo (8 s; toque para abrir a página Outlook, × para fechar).
 - Linha `Outlook: N novos` no menu da barra de menus.
 
@@ -94,29 +94,36 @@ Restringir a um aparelho: em `buttons.json` defina `"outlook_allowed_ips": ["192
 
 Privacidade: o texto das notificações só é lido localmente, guardado em `outlook_history.json` e enviado apenas para os aparelhos da sua rede que abrirem o Deck (ou os autorizados). O diagnóstico nunca grava o conteúdo das mensagens.
 
-## Agenda (calendário publicado)
+## Agenda (calendários publicados)
 
-A página **Outlook** mostra a agenda de hoje (coluna "Reuniões · Hoje") e o ecrã do relógio mostra a próxima reunião. Os dados vêm de um calendário ICS publicado no Outlook na web (não precisa de permissões da organização além de poder publicar o calendário).
+A página **Agenda** (id interno `outlook`, o ícone do calendário mantém o contador de e-mails novos) mostra à esquerda (~66%) todos os eventos de hoje, juntando até **6 calendários** (por exemplo Outlook do trabalho + Google pessoal), e à direita (~34%) os e-mails recentes em formato compacto (assunto e "remetente · hora"). O ecrã do relógio mostra a próxima reunião com a cor do calendário. Os dados vêm de calendários ICS publicados (não precisa de permissões da organização além de poder publicar o calendário).
 
-1. No Outlook na web: **Definições › Calendário › Calendários partilhados › Publicar um calendário**. Escolha o calendário e o nível de detalhe ("Todos os detalhes" para ver títulos) e clique em **Publicar**.
-2. Copie o link **ICS** (termina em `.ics`, não o link HTML).
-3. Abra **Preferências…** no menu da barra de menus, cole o link na secção **Agenda** e clique em **Guardar** (o Mac testa o link e diz quantos eventos encontrou).
+**Outlook:** na web, **Definições › Calendário › Calendários partilhados › Publicar um calendário**; escolha o calendário e o nível de detalhe ("Todos os detalhes" para ver títulos), clique em **Publicar** e copie o link **ICS** (termina em `.ics`, não o link HTML).
+
+**Google:** em calendar.google.com, **Definições › escolha o calendário › Integrar calendário › "Endereço secreto no formato iCal"** e copie o link.
+
+Depois abra **Preferências…** no menu da barra de menus, secção **Agenda › Adicionar calendário**: nome, cor (azul, verde, laranja, rosa, roxo, vermelho) e o link. O Mac testa o link e diz quantos eventos encontrou. Cada calendário pode ser editado (nome, cor, novo link) ou removido.
+
+Na página:
+
+- A barra à esquerda de cada evento tem a **cor do calendário**; o estado vê-se pelo fundo e pela etiqueta: **A decorrer** (fundo âmbar), **Em N min** (fundo azul, o próximo), passados esmaecidos, provisórios com contorno tracejado. Com mais de um calendário aparece uma legenda (cor + nome).
+- As duas colunas têm scroll vertical (toque). Ao abrir a página, e sempre que a lista é atualizada sem lhe tocar nos últimos 60 s, a lista posiciona-se no evento a decorrer (ou no próximo), com o anterior visível por cima. Um gesto vertical dentro de uma lista faz scroll e não muda de página.
+- Se o mesmo evento (mesmo UID e início) estiver em dois calendários, aparece uma vez (ganha o primeiro da lista).
 
 Notas:
 
-- **O link dá acesso de leitura ao seu calendário: nunca o grave no repositório nem o partilhe.** Só vive em `settings.json` (já no `.gitignore`, modo 600); não aparece em `/api/config` nem em nenhuma resposta da API.
-- O Mac descarrega o ICS de 5 em 5 minutos (mantém o último resultado se falhar) e envia ao tablet só os eventos de hoje (hora, título, local curto, estado e se tem ligação Teams). Respeita `outlook_allowed_ips`.
-- Eventos cancelados são ignorados; recorrências, exceções e fusos horários do Windows são tratados pelas bibliotecas `icalendar` e `recurring-ical-events`.
+- **Os links dão acesso de leitura aos calendários: nunca os grave no repositório nem os partilhe.** Só vivem em `settings.json` (já no `.gitignore`, modo 600); as APIs só devolvem o nome, a cor e o host, nunca o link.
+- O Mac descarrega cada ICS de 5 em 5 minutos, de forma independente (mantém o último resultado bom de cada calendário se falhar) e envia ao tablet só os eventos de hoje (hora, título, local curto, estado, cor/nome do calendário e se tem ligação Teams). Respeita `outlook_allowed_ips`.
+- Eventos cancelados são ignorados; recorrências, exceções e fusos horários (Windows e IANA, como os do Google) são tratados pelas bibliotecas `icalendar` e `recurring-ical-events`. Eventos "livre/transparente" ficam esmaecidos e não contam como "próxima".
 - **Entrar** abre a ligação Teams da reunião no Mac (só `https://teams.microsoft.com/` ou `msteams:`).
-- Sem link configurado, a agenda fica desligada e a página Outlook mostra uma dica.
-- Instalações antigas: se existir `calendar.json`, o link é migrado para as Preferências na primeira execução (o ficheiro não é alterado). `DECK_CALENDAR_FILE` só serve de origem dessa migração.
-
+- Sem calendários, a agenda fica desligada e a página mostra uma dica.
+- Migração: o antigo `ics_url` passa para `calendars` como "Trabalho" (azul) na primeira execução. Instalações mais antigas com `calendar.json` também são migradas (o ficheiro não é alterado). `DECK_CALENDAR_FILE` só serve de origem dessa migração.
 
 ## Preferências
 
 Menu da barra de menus › **Preferências…** abre `http://127.0.0.1:<porta>/settings` no navegador do Mac, com:
 
-- **Agenda**: link ICS (mostra só "Configurado ✓ (host)", nunca o link), guardar/remover. O link é testado antes de guardar.
+- **Agenda**: lista de calendários (cor, nome, host; nunca o link) com editar/remover e formulário para adicionar (máx. 6). O link é testado antes de guardar.
 - **Previsão do tempo**: pesquisa de cidade (Open-Meteo) e guarda nome + coordenadas.
 - **Fuso horário**: lista de fusos, com botão "Usar o do Mac".
 
