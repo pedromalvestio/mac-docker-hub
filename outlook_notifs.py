@@ -3,6 +3,7 @@
 O macOS guarda as notificações entregues numa base SQLite protegida pelo TCC.
 Para a ler, o app precisa de "Acesso total ao disco".
 """
+import datetime
 import json
 import os
 import plistlib
@@ -18,6 +19,15 @@ DB_CANDIDATES = [
 ]
 
 OUTLOOK_HINTS = ("outlook",)
+
+# Devolve o tzinfo das preferências (definido pelo server); None = fuso do sistema
+_TZ_PROVIDER = None
+
+
+def set_tz_provider(fn):
+    global _TZ_PROVIDER
+    _TZ_PROVIDER = fn
+
 
 # Datas na base de notificações são segundos desde 2001-01-01 (Core Data / NSDate)
 _MAC_EPOCH = 978307200
@@ -242,10 +252,19 @@ def parse_record(rec_id, blob, delivered):
             ts = int(d + _MAC_EPOCH)
     if not ts:
         ts = int(time.time())
-    lt = time.localtime(ts)
+    try:
+        tz = _TZ_PROVIDER() if _TZ_PROVIDER else None
+    except Exception:
+        tz = None
+    if tz is not None:
+        lt = datetime.datetime.fromtimestamp(ts, tz)
+        t_str, d_str = lt.strftime("%H:%M"), lt.strftime("%Y-%m-%d")
+    else:
+        lt = time.localtime(ts)
+        t_str, d_str = time.strftime("%H:%M", lt), time.strftime("%Y-%m-%d", lt)
     return {
         "id": int(rec_id), "kind": kind, "title": title, "subtitle": sub, "body": body,
-        "ts": ts, "time": time.strftime("%H:%M", lt), "date": time.strftime("%Y-%m-%d", lt),
+        "ts": ts, "time": t_str, "date": d_str,
         "category": cate,
     }
 

@@ -228,6 +228,46 @@
     .ol-body { font-size: 13px; line-height: 17px; max-height: 34px; color: #7f93b0; overflow: hidden; text-overflow: ellipsis; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
     .ol-empty { padding: 18px 8px; font-size: 14px; color: #5d708c; }
 
+    /* Agenda de hoje */
+    .ag-card {
+      background-color: #131a26;
+      border: 1px solid #1f2a3d;
+      border-left: 4px solid #2b3b54;
+      border-radius: 8px;
+      margin-bottom: 6px;
+      overflow: hidden;
+    }
+    .ag-row { display: table; table-layout: fixed; width: 100%; }
+    .ag-info, .ag-act { display: table-cell; vertical-align: middle; }
+    .ag-info { padding: 6px 8px 6px 10px; }
+    .ag-act { width: 78px; padding-right: 6px; text-align: right; }
+    .ag-time { font-size: 13px; color: #9cb0c9; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .ag-lbl { font-weight: bold; margin-left: 6px; }
+    .ag-title { font-size: 15px; line-height: 19px; max-height: 38px; font-weight: bold; color: #eef2f7; overflow: hidden; text-overflow: ellipsis; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+    .ag-loc { font-size: 12px; color: #7f93b0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .ag-join {
+      width: 72px; height: 44px; padding: 0;
+      background-color: #2563eb; border: 1px solid #3b82f6; border-radius: 8px;
+      color: #ffffff; font-size: 14px; font-weight: bold;
+    }
+    .ag-join:active { background-color: #1d4ed8; }
+    .ag-card.past { opacity: 0.45; }
+    .ag-card.now { border-left-color: #f59e0b; background-color: #1e1a12; }
+    .ag-card.now .ag-lbl { color: #fbbf24; }
+    .ag-card.next { border-left-color: #3b82f6; background-color: #121d33; }
+    .ag-card.next .ag-lbl { color: #60a5fa; }
+    .ag-card.tent { border-left-style: dashed; border-top-style: dashed; border-right-style: dashed; border-bottom-style: dashed; }
+    .ag-card.tent .ag-title { color: #b6c3d6; font-weight: normal; }
+    .ag-card.free { opacity: 0.6; }
+    .ol-rem-title { display: none; }
+    .clk-next {
+      margin-top: 14px;
+      font-size: 18px;
+      color: #9cb0c9;
+      max-width: 100%;
+      white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    }
+
     /* Banner de alerta (sobre qualquer ecrã) */
     #olBanner {
       display: none;
@@ -1471,7 +1511,9 @@
         </div>
         <div class="ol-cols" id="olCols">
           <div class="ol-col ol-col-meet">
-            <div class="ol-col-title">Reuniões</div>
+            <div class="ol-col-title">Reuniões · Hoje</div>
+            <div class="ol-list" id="agList"></div>
+            <div class="ol-col-title ol-rem-title" id="olRemTitle">Lembretes</div>
             <div class="ol-list" id="olListMeet"></div>
           </div>
           <div class="ol-col ol-col-mail">
@@ -1505,6 +1547,7 @@
           <div class="standby-stats">
             <span class="clk-wx" id="standbyWeather">Linda-a-Velha: --°C</span>
           </div>
+          <div class="clk-next" id="clkNext" style="display:none;"></div>
         </div>
         <div class="clk-cell clk-right">
           <div class="pm-card" id="pmCard">
@@ -1737,12 +1780,55 @@
       inner.style.top = Math.round((rs - dg - lb - 8) / 2) + "px";
     }
 
+    // ---------- Hora do Mac ----------
+    // O tablet não tem NTP: toda a hora/data mostrada vem do relógio do Mac (/api/time)
+    // no fuso configurado. macDate() devolve um Date deslocado: ler SÓ com getUTC*.
+    var serverOffsetMs = 0;
+    var tzOffsetMin = -new Date().getTimezoneOffset();
+
+    function macNow() {
+      return new Date().getTime() + serverOffsetMs;
+    }
+
+    function macDate(ms) {
+      return new Date(ms + tzOffsetMin * 60000);
+    }
+
+    function macToday() {
+      var d = macDate(macNow());
+      return d.getUTCFullYear() + "-" + pad2(d.getUTCMonth() + 1) + "-" + pad2(d.getUTCDate());
+    }
+
+    function isoPlusDays(iso, n) {
+      var p = iso.split("-");
+      var d = new Date(Date.UTC(parseInt(p[0], 10), parseInt(p[1], 10) - 1, parseInt(p[2], 10) + n));
+      return d.getUTCFullYear() + "-" + pad2(d.getUTCMonth() + 1) + "-" + pad2(d.getUTCDate());
+    }
+
+    function syncTime() {
+      var t0 = new Date().getTime();
+      var xhr = new XMLHttpRequest();
+      xhr.open("GET", "/api/time?_t=" + t0, true);
+      xhr.timeout = 6000;
+      xhr.onreadystatechange = function() {
+        if (xhr.readyState !== 4 || xhr.status !== 200) return;
+        var t1 = new Date().getTime();
+        var d = null;
+        try { d = JSON.parse(xhr.responseText); } catch (e) { d = null; }
+        if (!d || typeof d.now_ms !== "number") return;
+        serverOffsetMs = d.now_ms + (t1 - t0) / 2 - t1;
+        if (typeof d.offset_min === "number") tzOffsetMin = d.offset_min;
+        updateClocks();
+      };
+      xhr.send();
+    }
+
     function updateClocks() {
-      var now = new Date();
-      var hh = pad2(now.getHours());
-      var mm = pad2(now.getMinutes());
-      var ss = pad2(now.getSeconds());
-      var dateStr = DIAS[now.getDay()] + ", " + pad2(now.getDate()) + " " + MESES[now.getMonth()] + " " + now.getFullYear();
+      var now = macDate(macNow());
+      var hh = pad2(now.getUTCHours());
+      var mm = pad2(now.getUTCMinutes());
+      var ss = pad2(now.getUTCSeconds());
+      var dateStr = DIAS[now.getUTCDay()] + ", " + pad2(now.getUTCDate()) + " " + MESES[now.getUTCMonth()] + " " + now.getUTCFullYear();
 
       document.getElementById("topClock").innerHTML = hh + ":" + mm + ":" + ss;
       document.getElementById("topDate").innerHTML = dateStr;
@@ -1993,15 +2079,15 @@
     }
 
     function olWhen(a) {
-      var d = new Date(a.ts * 1000);
-      var now = new Date();
-      var hm = pad2(d.getHours()) + ":" + pad2(d.getMinutes());
-      var t0 = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
-      var d0 = new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
+      var d = macDate(a.ts * 1000);
+      var now = macDate(macNow());
+      var hm = pad2(d.getUTCHours()) + ":" + pad2(d.getUTCMinutes());
+      var t0 = Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate());
+      var d0 = Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate());
       var days = Math.round((t0 - d0) / 86400000);
       if (days <= 0) return hm;
       if (days === 1) return "Ontem " + hm;
-      return pad2(d.getDate()) + "/" + pad2(d.getMonth() + 1) + " " + hm;
+      return pad2(d.getUTCDate()) + "/" + pad2(d.getUTCMonth() + 1) + " " + hm;
     }
 
     function olGet(url, cb) {
@@ -2018,13 +2104,14 @@
       xhr.send();
     }
 
-    function olRenderList(listId, kind, emptyMsg) {
+    function olRenderList(listId, kind, emptyMsg, limit) {
       var list = document.getElementById(listId);
       while (list.firstChild) list.removeChild(list.firstChild);
       var n = 0;
       for (var i = 0; i < olAlerts.length; i++) {
         var a = olAlerts[i];
         if (a.kind !== kind) continue;
+        if (limit && n >= limit) break;
         n++;
         var unseen = a.id > olDotSeen;
         var card = olMk("div", "ol-card " + kind + (unseen ? " unseen" : ""));
@@ -2034,21 +2121,40 @@
         if (a.body) card.appendChild(olMk("div", "ol-body", a.body));
         list.appendChild(card);
       }
-      if (n === 0) list.appendChild(olMk("div", "ol-empty", emptyMsg));
+      if (n === 0 && emptyMsg) list.appendChild(olMk("div", "ol-empty", emptyMsg));
+    }
+
+    function olHideOverflow(list, h) {
+      var kids = list.childNodes;
+      var j;
+      for (j = 0; j < kids.length; j++) kids[j].style.visibility = "visible";
+      for (j = 0; j < kids.length; j++) {
+        if (kids[j].offsetTop + kids[j].offsetHeight > h + 1) kids[j].style.visibility = "hidden";
+      }
     }
 
     function olFitCards() {
-      var ids = ["olListMeet", "olListMail"];
-      for (var k = 0; k < ids.length; k++) {
-        var list = document.getElementById(ids[k]);
-        list.style.height = olListH + "px";
-        var kids = list.childNodes;
-        var j;
-        for (j = 0; j < kids.length; j++) kids[j].style.visibility = "visible";
-        for (j = 0; j < kids.length; j++) {
-          if (kids[j].offsetTop + kids[j].offsetHeight > olListH + 1) kids[j].style.visibility = "hidden";
-        }
+      var mail = document.getElementById("olListMail");
+      mail.style.height = olListH + "px";
+      olHideOverflow(mail, olListH);
+      var rem = document.getElementById("olListMeet");
+      var remT = document.getElementById("olRemTitle");
+      var remH = 0;
+      if (rem.childNodes.length > 0) {
+        remT.style.display = "block";
+        rem.style.display = "block";
+        rem.style.height = "auto";
+        remH = rem.offsetHeight;
+        var maxRem = Math.floor(olListH * 0.45);
+        if (remH > maxRem) remH = maxRem;
+        rem.style.height = remH + "px";
+        olHideOverflow(rem, remH);
+        remH += 28;
+      } else {
+        remT.style.display = "none";
+        rem.style.display = "none";
       }
+      agBuild(Math.max(70, olListH - remH));
     }
 
     function olRenderPage() {
@@ -2060,17 +2166,151 @@
         st.className = "ol-head-l";
         var t = "";
         if (olStatusObj.last_check) {
-          var d = new Date(olStatusObj.last_check * 1000);
-          t = " · atualizado " + pad2(d.getHours()) + ":" + pad2(d.getMinutes());
+          var d = macDate(olStatusObj.last_check * 1000);
+          t = " · atualizado " + pad2(d.getUTCHours()) + ":" + pad2(d.getUTCMinutes());
         }
         st.textContent = "A receber alertas do Outlook" + t;
+        if (agStatus && agStatus.configured === false) {
+          st.textContent += " · Agenda: publique o calendário no Outlook (ver README)";
+        }
       } else if (olStatusObj) {
         st.className = "ol-head-l err";
         st.textContent = (olStatusObj.error || "Erro") + " — Ajustes › Privacidade e Segurança › Acesso total ao disco › Mac Tablet Deck";
       }
-      olRenderList("olListMeet", "meeting", "Sem reuniões recentes");
+      olRenderList("olListMeet", "meeting", "", 2);
       olRenderList("olListMail", "mail", "Sem e-mails recentes");
       olFitCards();
+    }
+
+    // ---------- Agenda de hoje ----------
+    var agData = null;
+    var agStatus = null;
+    var agFetching = false;
+
+    function agNowS() {
+      return Math.floor(macNow() / 1000);
+    }
+
+    function agMinsText(m) {
+      if (m < 60) return "Em " + m + " min";
+      var h = Math.floor(m / 60);
+      var r = m % 60;
+      return "Em " + h + "h" + (r ? pad2(r) + "min" : "");
+    }
+
+    // Classifica os eventos com o relógio do Mac (macNow)
+    function agClassify(evs) {
+      var now = agNowS();
+      var nextIdx = -1;
+      var i;
+      for (i = 0; i < evs.length; i++) {
+        var e = evs[i];
+        e._past = !e.all_day && e.end <= now;
+        e._now = !e.all_day && e.start <= now && now < e.end;
+        if (nextIdx < 0 && !e.all_day && e.start > now && e.status !== "free") nextIdx = i;
+      }
+      for (i = 0; i < evs.length; i++) evs[i]._next = (i === nextIdx);
+      return nextIdx;
+    }
+
+    function agJoin(uid, btn) {
+      if (new Date().getTime() < suppressClickUntil) return;
+      btn.textContent = "…";
+      xhrPost("/api/calendar/join", { uid: uid }, function() {
+        setTimeout(function() { btn.textContent = "Entrar"; }, 1500);
+      });
+    }
+
+    function agMkCard(e) {
+      var cls = "ag-card";
+      if (e._past) cls += " past";
+      if (e._now) cls += " now";
+      else if (e._next) cls += " next";
+      if (e.status === "tentative") cls += " tent";
+      if (e.status === "free") cls += " free";
+      var card = olMk("div", cls);
+      card._rm = !!(e._past || e.all_day);
+      var row = olMk("div", "ag-row");
+      var info = olMk("div", "ag-info");
+      var tm = olMk("div", "ag-time", e.all_day ? "Dia inteiro" : e.start_str + "–" + e.end_str);
+      var lbl = "";
+      if (e._now) lbl = "A decorrer";
+      else if (e._next) lbl = agMinsText(Math.max(1, Math.ceil((e.start - agNowS()) / 60)));
+      else if (e.status === "tentative") lbl = "Provisório";
+      if (lbl) tm.appendChild(olMk("span", "ag-lbl", lbl));
+      info.appendChild(tm);
+      info.appendChild(olMk("div", "ag-title", e.title || ""));
+      if (e.location) info.appendChild(olMk("div", "ag-loc", e.location));
+      row.appendChild(info);
+      if (e.teams && !e._past) {
+        var act = olMk("div", "ag-act");
+        var btn = olMk("button", "ag-join", "Entrar");
+        btn.onclick = (function(uid, b) { return function() { agJoin(uid, b); }; })(e.uid, btn);
+        act.appendChild(btn);
+        row.appendChild(act);
+      }
+      card.appendChild(row);
+      return card;
+    }
+
+    function agBuild(h) {
+      var list = document.getElementById("agList");
+      if (currentTab !== "outlook") return;
+      list.style.height = h + "px";
+      while (list.firstChild) list.removeChild(list.firstChild);
+      if (!agData) {
+        list.appendChild(olMk("div", "ol-empty", agStatus && agStatus.configured === false ?
+          "Agenda não configurada" : "A carregar agenda…"));
+        return;
+      }
+      var evs = agData;
+      agClassify(evs);
+      if (evs.length === 0) {
+        list.appendChild(olMk("div", "ol-empty", "Sem reuniões hoje"));
+        return;
+      }
+      var i;
+      for (i = 0; i < evs.length; i++) list.appendChild(agMkCard(evs[i]));
+      // Se não cabe, tira do topo os eventos já passados / dia inteiro (nunca o atual/próximo)
+      while (list.childNodes.length > 1) {
+        var last = list.lastChild;
+        if (last.offsetTop + last.offsetHeight <= h + 1) break;
+        var first = list.firstChild;
+        if (!first._rm) break;
+        list.removeChild(first);
+      }
+      olHideOverflow(list, h);
+    }
+
+    function agUpdateClock() {
+      var el = document.getElementById("clkNext");
+      if (!el) return;
+      var txt = "";
+      if (agData) {
+        var now = agNowS();
+        for (var i = 0; i < agData.length; i++) {
+          var e = agData[i];
+          if (!e.all_day && e.start > now && e.status !== "free") {
+            txt = "Próxima: " + e.start_str + " · " + (e.title || "");
+            break;
+          }
+        }
+      }
+      el.textContent = txt;
+      el.style.display = txt ? "block" : "none";
+    }
+
+    function agPoll() {
+      if (agFetching || olForbidden) return;
+      agFetching = true;
+      olGet("/api/calendar?x=1", function(code, d) {
+        agFetching = false;
+        if (code !== 200 || !d || !d.ok) return;
+        agStatus = d.status;
+        agData = (d.status && d.status.configured === false) ? null : (d.events || []);
+        agUpdateClock();
+        if (currentTab === "outlook") olRenderPage();
+      });
     }
 
     function olSetBadge(n) {
@@ -2095,6 +2335,7 @@
 
     function olOnActivate() {
       olRenderPage();
+      agPoll();
       olMarkSeen();
     }
 
@@ -2149,7 +2390,9 @@
       document.getElementById("olbIcon").innerHTML = (a.kind === "meeting") ? SVG_CAL : SVG_MAIL;
       document.getElementById("olbTitle").textContent = a.title || "";
       document.getElementById("olbSub").textContent = a.subtitle || "";
-      document.getElementById("olbBody").textContent = a.body || "";
+      var olbB = document.getElementById("olbBody");
+      olbB.textContent = a.body || "";
+      olbB.style.display = a.body ? "" : "none";
       var ban = document.getElementById("olBanner");
       var topbar = document.getElementById("topbar");
       ban.style.top = (topbar ? topbar.offsetHeight : 58) + "px";
@@ -2556,12 +2799,13 @@
     }
 
     function formatDayLabel(isoDate, idx) {
-      if (idx === 0) return "Hoje";
-      if (idx === 1) return "Amanhã";
+      var today = macToday();
+      if (isoDate === today) return "Hoje";
+      if (isoDate === isoPlusDays(today, 1)) return "Amanhã";
       var p = isoDate.split("-");
       if (p.length === 3) {
-        var d = new Date(parseInt(p[0], 10), parseInt(p[1], 10) - 1, parseInt(p[2], 10));
-        return DIAS[d.getDay()] + " " + p[2];
+        var d = new Date(Date.UTC(parseInt(p[0], 10), parseInt(p[1], 10) - 1, parseInt(p[2], 10)));
+        return DIAS[d.getUTCDay()] + " " + p[2];
       }
       return isoDate;
     }
@@ -2571,8 +2815,8 @@
     function formatDayFull(isoDate) {
       var p = isoDate ? isoDate.split("-") : [];
       if (p.length !== 3) return isoDate || "";
-      var d = new Date(parseInt(p[0], 10), parseInt(p[1], 10) - 1, parseInt(p[2], 10));
-      return DIAS_FULL[d.getDay()] + ", " + p[2] + " " + MESES[d.getMonth()];
+      var d = new Date(Date.UTC(parseInt(p[0], 10), parseInt(p[1], 10) - 1, parseInt(p[2], 10)));
+      return DIAS_FULL[d.getUTCDay()] + ", " + p[2] + " " + MESES[d.getUTCMonth()];
     }
 
     function wxCloud(fill, tr) {
@@ -2643,16 +2887,25 @@
       return label + ": <b>" + val + "</b><br>";
     }
 
+    // Índice de "hoje" segundo a data do Mac (a API pode ter cache de ontem)
+    function wxTodayIdx(days) {
+      var t = macToday();
+      for (var i = 0; i < days.length; i++) {
+        if (days[i].date === t) return i;
+      }
+      return 0;
+    }
+
     function renderWeatherHero() {
       var w = wxData;
       if (!w || !w.current) return;
       var c = w.current;
       var days = w.daily || [];
       var d = days[wxSel] || null;
-      var today = days.length ? days[0] : null;
+      var today = days.length ? days[wxTodayIdx(days)] : null;
       var left = "", right = "";
       var wd;
-      document.getElementById("wCity").innerHTML = w.location + " · Portugal";
+      document.getElementById("wCity").innerHTML = w.location;
       if (wxSel === 0 || !d) {
         document.getElementById("wIcon").innerHTML = wxSvg(c.code, heroIconSize);
         document.getElementById("wTemp").innerHTML = c.temp_c + "°C";
@@ -2739,7 +2992,7 @@
         }
         var c = w.current;
         var days = w.daily || [];
-        var today = days.length ? days[0] : null;
+        var today = days.length ? days[wxTodayIdx(days)] : null;
         wxData = w;
         if (wxSel >= days.length) wxSel = 0;
         document.getElementById("standbyWeather").innerHTML =
@@ -2776,8 +3029,7 @@
     var pmFlashTimer = null;
 
     function pmToday() {
-      var d = new Date();
-      return d.getFullYear() + "-" + pad2(d.getMonth() + 1) + "-" + pad2(d.getDate());
+      return macToday();
     }
     function pmClamp(key, v) {
       var l = PM_LIMITS[key];
@@ -3065,6 +3317,8 @@
     }
 
     updateClocks();
+    syncTime();
+    setInterval(syncTime, 60000);
     fitLayout();
     pmInit();
     setInterval(updateClocks, 1000);
@@ -3085,6 +3339,9 @@
     setInterval(refreshWeather, 600000);
     olPoll();
     setInterval(olPoll, 4000);
+    agPoll();
+    setInterval(agPoll, 60000);
+    setInterval(function() { agUpdateClock(); }, 30000);
   </script>
 </body>
 </html>

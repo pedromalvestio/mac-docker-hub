@@ -93,3 +93,37 @@ Limitações:
 Restringir a um aparelho: em `buttons.json` defina `"outlook_allowed_ips": ["192.168.1.50"]`. Se a lista não estiver vazia, os outros IPs recebem 403 ("Este aparelho não está autorizado"); o Mac (127.0.0.1) é sempre permitido. O IP do aparelho aparece na página Outlook quando não autorizado e no campo `client_ip` de `/api/outlook`.
 
 Privacidade: o texto das notificações só é lido localmente, guardado em `outlook_history.json` e enviado apenas para os aparelhos da sua rede que abrirem o Deck (ou os autorizados). O diagnóstico nunca grava o conteúdo das mensagens.
+
+## Agenda (calendário publicado)
+
+A página **Outlook** mostra a agenda de hoje (coluna "Reuniões · Hoje") e o ecrã do relógio mostra a próxima reunião. Os dados vêm de um calendário ICS publicado no Outlook na web (não precisa de permissões da organização além de poder publicar o calendário).
+
+1. No Outlook na web: **Definições › Calendário › Calendários partilhados › Publicar um calendário**. Escolha o calendário e o nível de detalhe ("Todos os detalhes" para ver títulos) e clique em **Publicar**.
+2. Copie o link **ICS** (termina em `.ics`, não o link HTML).
+3. Abra **Preferências…** no menu da barra de menus, cole o link na secção **Agenda** e clique em **Guardar** (o Mac testa o link e diz quantos eventos encontrou).
+
+Notas:
+
+- **O link dá acesso de leitura ao seu calendário: nunca o grave no repositório nem o partilhe.** Só vive em `settings.json` (já no `.gitignore`, modo 600); não aparece em `/api/config` nem em nenhuma resposta da API.
+- O Mac descarrega o ICS de 5 em 5 minutos (mantém o último resultado se falhar) e envia ao tablet só os eventos de hoje (hora, título, local curto, estado e se tem ligação Teams). Respeita `outlook_allowed_ips`.
+- Eventos cancelados são ignorados; recorrências, exceções e fusos horários do Windows são tratados pelas bibliotecas `icalendar` e `recurring-ical-events`.
+- **Entrar** abre a ligação Teams da reunião no Mac (só `https://teams.microsoft.com/` ou `msteams:`).
+- Sem link configurado, a agenda fica desligada e a página Outlook mostra uma dica.
+- Instalações antigas: se existir `calendar.json`, o link é migrado para as Preferências na primeira execução (o ficheiro não é alterado). `DECK_CALENDAR_FILE` só serve de origem dessa migração.
+
+
+## Preferências
+
+Menu da barra de menus › **Preferências…** abre `http://127.0.0.1:<porta>/settings` no navegador do Mac, com:
+
+- **Agenda**: link ICS (mostra só "Configurado ✓ (host)", nunca o link), guardar/remover. O link é testado antes de guardar.
+- **Previsão do tempo**: pesquisa de cidade (Open-Meteo) e guarda nome + coordenadas.
+- **Fuso horário**: lista de fusos, com botão "Usar o do Mac".
+
+Ficam em `settings.json`, ao lado do `buttons.json` (em `~/Library/Application Support/MacTabletDeck/` no app), com permissões 600 e escrita atómica. Na primeira execução migra o link de `calendar.json`, o local de `weather` do `buttons.json` (que passa a ser só o valor inicial) e o fuso do Mac. `DECK_SETTINGS_FILE` muda o caminho (testes).
+
+Acesso só no próprio Mac: `/settings` e `/api/settings*` devolvem 403 a qualquer IP que não seja 127.0.0.1/::1, e os POST exigem o cabeçalho `X-Deck-Settings: 1` e, se houver `Origin`, que seja o próprio servidor (proteção CSRF). Depois de guardar, recarregue a página no tablet.
+
+### Hora do tablet
+
+O tablet (sem NTP) não usa o seu relógio: pede `/api/time` (hora do Mac + fuso configurado) ao abrir e de minuto a minuto, e usa isso no relógio, datas, previsão (Hoje/Amanhã), agenda e alertas do Outlook. Só as durações do Pomodoro usam o relógio local do tablet.

@@ -17,11 +17,15 @@ import time
 import urllib.error
 import urllib.parse
 import urllib.request
+import zoneinfo
+import datetime
 from collections import OrderedDict
 from http import HTTPStatus
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
+import calendar_ics
 import outlook_notifs
+import settings_store
 
 BASE_DIR = (sys._MEIPASS if getattr(sys, "frozen", False) and hasattr(sys, "_MEIPASS")
             else os.path.dirname(os.path.abspath(__file__)))
@@ -51,6 +55,8 @@ def resolve_config_path():
 
 
 CONFIG_PATH = resolve_config_path()
+SETTINGS = settings_store.SettingsStore(os.path.dirname(CONFIG_PATH), CONFIG_PATH)
+outlook_notifs.set_tz_provider(SETTINGS.tzinfo)
 WEATHER_TTL_SEC = 900  # 15 minutos
 
 # --- Leitura de CPU via Mach host_statistics (sem sudo / sem top) ---
@@ -804,6 +810,7 @@ class TelemetryCache:
         self._media = _empty_media(None, False)
         self._weather = None
         self._weather_ts = 0
+        self._weather_key = None
 
     @staticmethod
     def _read_disk():
@@ -881,14 +888,16 @@ class TelemetryCache:
 
     def get_weather(self):
         now = time.time()
+        st = SETTINGS.get()
+        wcfg = st["weather"]
+        lat, lon, label, tz = wcfg["latitude"], wcfg["longitude"], wcfg["label"], st["timezone"]
+        key = (lat, lon, tz, label)
         with self._lock:
-            if self._weather and (now - self._weather_ts) < WEATHER_TTL_SEC:
+            if self._weather_key != key:
+                self._weather = None
+                self._weather_ts = 0
+            elif self._weather and (now - self._weather_ts) < WEATHER_TTL_SEC:
                 return self._weather
-
-        cfg = load_config().get("weather", {})
-        lat = cfg.get("latitude", 38.7117)
-        lon = cfg.get("longitude", -9.2422)
-        label = cfg.get("label", "Linda-a-Velha, Oeiras")
 
         url = (
             f"https://api.open-meteo.com/v1/forecast?"
@@ -898,7 +907,7 @@ class TelemetryCache:
             f",wind_speed_10m_max,wind_gusts_10m_max,wind_direction_10m_dominant"
             f",apparent_temperature_max,apparent_temperature_min,relative_humidity_2m_mean"
             f",precipitation_sum,uv_index_max,sunrise,sunset"
-            f"&timezone=Europe%2FLisbon&forecast_days=14"
+            f"&timezone={urllib.parse.quote(tz, safe='')}&forecast_days=14"
         )
         try:
             req = urllib.request.Request(url, headers={"User-Agent": "MacTabletDeck/1.0"})
@@ -906,6 +915,7 @@ class TelemetryCache:
                 raw = json.loads(resp.read().decode("utf-8"))
             parsed = _format_weather(raw, label)
             with self._lock:
+                self._weather_key = key
                 self._weather = parsed
                 self._weather_ts = now
             return parsed
@@ -1151,6 +1161,23 @@ def pomodoro_alert(phase, next_phase):
 
 TELEMETRY = TelemetryCache()
 OUTLOOK = outlook_notifs.OutlookWatcher(os.path.dirname(CONFIG_PATH))
+CALENDAR = calendar_ics.CalendarWatcher(os.path.dirname(CONFIG_PATH), SETTINGS)
+
+
+def _on_settings_changed(keys):
+    if "ics_url" in keys or "timezone" in keys:
+        CALENDAR.refresh_async()
+
+
+SETTINGS.add_listener(_on_settings_changed)
+
+
+def _public_alert(a):
+    """E-mails vão para o tablet só com remetente, assunto e hora (sem a prévia do conteúdo)."""
+    a = dict(a)
+    if a.get("kind") == "mail":
+        a["body"] = ""
+    return a
 
 
 class DeckHandler(BaseHTTPRequestHandler):
@@ -1191,6 +1218,117 @@ class DeckHandler(BaseHTTPRequestHandler):
                          "client_ip": ip}, status=HTTPStatus.FORBIDDEN)
         return False
 
+    # --- Preferências (só no próprio Mac) ---
+    def _settings_guard(self, post=False):
+        """403 a menos que o cliente seja o próprio Mac (127.0.0.1/::1). POST: CSRF extra."""
+        ip = self.client_address[0]
+        if ip not in ("127.0.0.1", "::1"):
+            self._send_json({"ok": False, "error": "Só disponível no próprio Mac"},
+                            status=HTTPStatus.FORBIDDEN)
+            return False
+        host = (self.headers.get("Host") or "").strip().lower()
+        hname = host.rsplit(":", 1)[0] if not host.endswith("]") else host
+        if hname not in ("127.0.0.1", "localhost", "[::1]"):
+            self._send_json({"ok": False, "error": "Host não permitido"}, status=HTTPStatus.FORBIDDEN)
+            return False
+        if post:
+            port = self.server.server_address[1]
+            origin = self.headers.get("Origin")
+            ok_origins = ("http://127.0.0.1:%d" % port, "http://localhost:%d" % port)
+            if self.headers.get("X-Deck-Settings") != "1" or (origin is not None and origin not in ok_origins):
+                self._send_json({"ok": False, "error": "Pedido recusado"}, status=HTTPStatus.FORBIDDEN)
+                return False
+        return True
+
+    def _settings_view(self):
+        st = SETTINGS.get()
+        host = ""
+        if st["ics_url"]:
+            host = urllib.parse.urlparse(st["ics_url"]).hostname or ""
+        return {"has_ics": bool(st["ics_url"]), "ics_host": host, "weather": st["weather"],
+                "timezone": st["timezone"], "mac_timezone": settings_store.mac_timezone(),
+                "timezones": settings_store.available_timezones()}
+
+    def _settings_get(self, path):
+        if not self._settings_guard():
+            return
+        if path == "/settings":
+            self._send_file(os.path.join(STATIC_DIR, "settings.html"), "text/html; charset=utf-8")
+        elif path == "/api/settings":
+            self._send_json(self._settings_view())
+        elif path == "/api/settings/geocode":
+            q = (urllib.parse.parse_qs(urllib.parse.urlparse(self.path).query).get("q") or [""])[0].strip()
+            if len(q) < 2:
+                self._send_json({"ok": False, "error": "Escreva pelo menos 2 letras"},
+                                status=HTTPStatus.BAD_REQUEST)
+                return
+            url = ("https://geocoding-api.open-meteo.com/v1/search?name=%s&count=8&language=pt&format=json"
+                   % urllib.parse.quote(q[:80], safe=""))
+            try:
+                req = urllib.request.Request(url, headers={"User-Agent": "MacTabletDeck/1.0"})
+                with urllib.request.urlopen(req, timeout=8) as resp:
+                    raw = json.loads(resp.read().decode("utf-8"))
+            except Exception:
+                self._send_json({"ok": False, "error": "Não foi possível pesquisar (sem ligação?)"},
+                                status=HTTPStatus.BAD_GATEWAY)
+                return
+            results = []
+            for r in raw.get("results") or []:
+                try:
+                    name = str(r.get("name") or "")
+                    adm = str(r.get("admin1") or "")
+                    results.append({"name": name, "admin1": adm, "country": str(r.get("country") or ""),
+                                    "label": ", ".join(x for x in (name, adm) if x),
+                                    "latitude": float(r["latitude"]), "longitude": float(r["longitude"])})
+                except Exception:
+                    continue
+            self._send_json({"ok": True, "results": results})
+        else:
+            self.send_error(HTTPStatus.NOT_FOUND, "Not found")
+
+    def _settings_post(self):
+        if not self._settings_guard(post=True):
+            return
+        try:
+            length = int(self.headers.get("Content-Length", "0"))
+            if length > 65536:
+                raise ValueError
+            data = json.loads(self.rfile.read(length).decode("utf-8")) if length > 0 else {}
+            if not isinstance(data, dict):
+                raise ValueError
+        except Exception:
+            self._send_json({"ok": False, "error": "JSON inválido"}, status=HTTPStatus.BAD_REQUEST)
+            return
+        partial = {k: data[k] for k in ("ics_url", "weather", "timezone") if k in data}
+        if not partial:
+            self._send_json({"ok": False, "error": "Nada para guardar"}, status=HTTPStatus.BAD_REQUEST)
+            return
+        extra = {}
+        try:
+            if isinstance(partial.get("ics_url"), str) and partial["ics_url"].strip():
+                url = partial["ics_url"].strip()
+                if not url.lower().startswith("https://"):
+                    raise ValueError("O link do calendário tem de começar por https://")
+                tz = SETTINGS.tzinfo()
+                if "timezone" in partial and partial["timezone"] in zoneinfo.available_timezones():
+                    tz = zoneinfo.ZoneInfo(partial["timezone"])
+                extra["events"] = calendar_ics.test_url(url, tz)
+            SETTINGS.update(partial)
+        except ValueError as exc:
+            self._send_json({"ok": False, "error": str(exc)}, status=HTTPStatus.BAD_REQUEST)
+            return
+        view = self._settings_view()
+        view["ok"] = True
+        view.update(extra)
+        self._send_json(view)
+
+    def _time_get(self):
+        tz_name = SETTINGS.timezone()
+        now = datetime.datetime.now(SETTINGS.tzinfo())
+        off = now.utcoffset() or datetime.timedelta(0)
+        self._send_json({"now_ms": int(time.time() * 1000), "tz": tz_name,
+                         "offset_min": int(off.total_seconds() // 60)})
+
     def _outlook_get(self):
         if not self._outlook_allowed():
             return
@@ -1205,17 +1343,40 @@ class DeckHandler(BaseHTTPRequestHandler):
             status["error"] = st["error"]
         self._send_json({
             "ok": True, "status": status,
-            "alerts": OUTLOOK.alerts(),
-            "new": OUTLOOK.new_since(since) if since > 0 else [],
+            "alerts": [_public_alert(a) for a in OUTLOOK.alerts()],
+            "new": [_public_alert(a) for a in OUTLOOK.new_since(since)] if since > 0 else [],
             "max_id": OUTLOOK.max_id(), "unseen": OUTLOOK.unseen(),
             "seen_id": OUTLOOK.seen_id(),
             "client_ip": self.client_address[0],
         })
 
+    def _calendar_get(self):
+        if not self._outlook_allowed():
+            return
+        st = CALENDAR.status()
+        status = {"ok": bool(st.get("ok")), "configured": bool(st.get("configured")),
+                  "last_fetch": st.get("last_fetch")}
+        if st.get("error"):
+            status["error"] = st["error"]
+        t = CALENDAR.today()
+        events = [{k: v for k, v in e.items() if k != "teams_url"} | {"teams": bool(e.get("teams_url"))}
+                  for e in t["events"]]
+        self._send_json({"ok": True, "status": status, "events": events,
+                         "next_uid": t["next_uid"], "now": t["now"]})
+
     def do_GET(self):
         path = self.path.split("?")[0]
         if path == "/api/outlook":
             self._outlook_get()
+            return
+        if path == "/api/calendar":
+            self._calendar_get()
+            return
+        if path == "/api/time":
+            self._time_get()
+            return
+        if path == "/settings" or path.startswith("/api/settings"):
+            self._settings_get(path)
             return
         if path == "/" or path == "/index.html":
             self._send_file(os.path.join(STATIC_DIR, "index.html"), "text/html; charset=utf-8")
@@ -1252,7 +1413,11 @@ class DeckHandler(BaseHTTPRequestHandler):
 
     def do_POST(self):
         path = self.path.split("?")[0]
-        if path not in ("/api/action", "/api/pomodoro_alert", "/api/outlook/seen", "/api/outlook/open"):
+        if path == "/api/settings":
+            self._settings_post()
+            return
+        if path not in ("/api/action", "/api/pomodoro_alert", "/api/outlook/seen", "/api/outlook/open",
+                    "/api/calendar/join"):
             self.send_error(HTTPStatus.NOT_FOUND, "Not found")
             return
         length = int(self.headers.get("Content-Length", "0"))
@@ -1261,6 +1426,22 @@ class DeckHandler(BaseHTTPRequestHandler):
             data = json.loads(raw.decode("utf-8"))
         except Exception:
             self._send_json({"ok": False, "message": "JSON inválido"}, status=HTTPStatus.BAD_REQUEST)
+            return
+
+        if path == "/api/calendar/join":
+            if not self._outlook_allowed():
+                return
+            ev = CALENDAR.event(str(data.get("uid", "")))
+            url = (ev or {}).get("teams_url") or ""
+            if not url or not url.startswith(("https://teams.microsoft.com/", "msteams:")):
+                self._send_json({"ok": False, "error": "Esta reunião não tem ligação Teams"},
+                                status=HTTPStatus.BAD_REQUEST)
+                return
+            try:
+                subprocess.Popen(["open", url])
+                self._send_json({"ok": True})
+            except Exception as exc:
+                self._send_json({"ok": False, "error": str(exc)})
             return
 
         if path.startswith("/api/outlook/"):
@@ -1323,6 +1504,7 @@ def start_server(port=None, host="0.0.0.0"):
             return {"ok": False, "error": msg}
         TELEMETRY.start()
         OUTLOOK.start()
+        CALENDAR.start()
         ensure_temp_binary()
         ensure_media_binary()
         thread = threading.Thread(target=httpd.serve_forever, name="deck-http", daemon=True)
@@ -1366,6 +1548,8 @@ def get_status():
         },
         "outlook": {"status": OUTLOOK.status(), "unseen": OUTLOOK.unseen(),
                     "count": len(OUTLOOK.alerts())},
+        "calendar": {"configured": bool(CALENDAR.status().get("configured")),
+                     "next": CALENDAR.next_str()},
     }
 
 

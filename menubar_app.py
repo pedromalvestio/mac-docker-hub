@@ -41,6 +41,7 @@ class DeckMenuBarApp(rumps.App):
         self.metrics_item = rumps.MenuItem("CPU N/D · N/D · RAM N/D")
         self.outlook_item = rumps.MenuItem("Outlook: sem alertas")
         self.open_item = rumps.MenuItem("Abrir no navegador", callback=self.open_browser)
+        self.prefs_item = rumps.MenuItem("Preferências…", callback=self.open_preferences)
         self.edit_item = rumps.MenuItem("Editar botões…", callback=self.edit_buttons)
         self.diag_item = rumps.MenuItem("Diagnóstico Outlook", callback=self.outlook_diagnostic)
         self.toggle_item = rumps.MenuItem("Iniciar servidor", callback=self.toggle)
@@ -49,7 +50,7 @@ class DeckMenuBarApp(rumps.App):
 
         self.menu = [
             self.status_item, self.url_item, self.metrics_item, self.outlook_item, None,
-            self.open_item, self.edit_item, self.diag_item, None,
+            self.open_item, self.prefs_item, self.edit_item, self.diag_item, None,
             self.toggle_item, self.restart_item, None,
             self.quit_item,
         ]
@@ -79,6 +80,9 @@ class DeckMenuBarApp(rumps.App):
             self.outlook_item.title = f"Outlook: {ol['unseen']} novos"
         else:
             self.outlook_item.title = "Outlook: sem alertas"
+        nxt = (st.get("calendar") or {}).get("next")
+        if nxt and status.get("ok"):
+            self.outlook_item.title += f" · próxima: {nxt}"
 
     def refresh_menu(self):
         st = server.get_status()
@@ -98,6 +102,7 @@ class DeckMenuBarApp(rumps.App):
             ram = f"{m['ram_pct']:.0f}%" if m.get("ram_pct") is not None else "N/D"
             self.metrics_item.title = f"CPU {cpu} · {temp} · RAM {ram}"
             self.open_item.set_callback(self.open_browser)
+            self.prefs_item.set_callback(self.open_preferences)
             self.toggle_item.title = "Parar servidor"
         else:
             self.status_item.title = f"⚠ {self.last_error}" if self.last_error else "○ Parado"
@@ -105,6 +110,7 @@ class DeckMenuBarApp(rumps.App):
             self.url_item.set_callback(None)
             self.metrics_item.title = "CPU N/D · N/D · RAM N/D"
             self.open_item.set_callback(None)
+            self.prefs_item.set_callback(None)
             self.toggle_item.title = "Tentar novamente" if self.last_error else "Iniciar servidor"
 
     # --- callbacks ---
@@ -127,6 +133,11 @@ class DeckMenuBarApp(rumps.App):
         st = server.get_status()
         if st["running"]:
             webbrowser.open(st["urls"]["local"])
+
+    def open_preferences(self, _):
+        st = server.get_status()
+        if st["running"]:
+            webbrowser.open(f"http://127.0.0.1:{st['port']}/settings")
 
     def edit_buttons(self, _):
         subprocess.run(["open", "-t", server.CONFIG_PATH])

@@ -1,10 +1,21 @@
 # -*- mode: python ; coding: utf-8 -*-
+from PyInstaller.utils.hooks import collect_data_files, collect_submodules
+
+_cal_datas = []
+_cal_hidden = []
+for _pkg in ("icalendar", "recurring_ical_events", "x_wr_timezone", "tzdata", "dateutil"):
+    try:
+        _cal_datas += collect_data_files(_pkg)
+        _cal_hidden += collect_submodules(_pkg)
+    except Exception:
+        pass
+
 a = Analysis(
     ["menubar_app.py"],
     pathex=[],
     binaries=[("temp_sensor", "."), ("media_key", ".")],
-    datas=[("static", "static"), ("assets", "assets"), ("buttons.json", ".")],
-    hiddenimports=["rumps", "objc", "AppKit", "Foundation", "PyObjCTools"],
+    datas=[("static", "static"), ("assets", "assets"), ("buttons.json", ".")] + _cal_datas,
+    hiddenimports=["rumps", "objc", "AppKit", "Foundation", "PyObjCTools", "calendar_ics", "zoneinfo"] + _cal_hidden,
     hookspath=[],
     runtime_hooks=[],
     excludes=[],

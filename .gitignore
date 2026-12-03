@@ -9,3 +9,6 @@ media_key
 build/
 dist/
 assets/AppIcon.iconset/
+# segredo: URL do calendário publicado
+calendar.json
+settings.json

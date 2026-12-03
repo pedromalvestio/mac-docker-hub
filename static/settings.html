@@ -1,0 +1,175 @@
+<!DOCTYPE html>
+<html lang="pt">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Preferências · Mac Tablet Deck</title>
+<style>
+  :root { color-scheme: dark; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: #0b0f17; color: #e5e7eb; font: 15px/1.5 -apple-system, BlinkMacSystemFont, "Helvetica Neue", sans-serif; }
+  main { max-width: 640px; margin: 0 auto; padding: 32px 20px 80px; }
+  h1 { font-size: 24px; margin: 0 0 6px; }
+  .sub { color: #94a3b8; margin: 0 0 24px; }
+  section { background: #121826; border: 1px solid #1f2937; border-radius: 14px; padding: 18px 20px; margin-bottom: 18px; }
+  h2 { font-size: 16px; margin: 0 0 10px; }
+  .status { margin: 0 0 12px; font-weight: 600; }
+  .ok { color: #4ade80; } .off { color: #94a3b8; }
+  .help { color: #94a3b8; font-size: 13px; margin: 10px 0 0; }
+  input, select { width: 100%; background: #0b0f17; color: #e5e7eb; border: 1px solid #334155; border-radius: 8px; padding: 9px 11px; font: inherit; }
+  input:focus, select:focus { outline: 2px solid #3b82f6; border-color: transparent; }
+  .row { display: flex; gap: 8px; margin-top: 8px; }
+  button { background: #2563eb; color: #fff; border: 0; border-radius: 8px; padding: 9px 16px; font: inherit; font-weight: 600; cursor: pointer; white-space: nowrap; }
+  button.sec { background: #1f2937; color: #e5e7eb; }
+  button:disabled { opacity: .5; cursor: default; }
+  ul { list-style: none; margin: 10px 0 0; padding: 0; }
+  li button { width: 100%; text-align: left; background: #0b0f17; border: 1px solid #1f2937; font-weight: 500; margin-top: 6px; }
+  li button:hover { border-color: #3b82f6; }
+  li small { color: #94a3b8; }
+  #toast { position: fixed; left: 50%; bottom: 28px; transform: translateX(-50%); background: #1f2937; border: 1px solid #334155; padding: 10px 18px; border-radius: 10px; opacity: 0; transition: opacity .2s; pointer-events: none; max-width: 90vw; }
+  #toast.show { opacity: 1; } #toast.err { border-color: #f87171; color: #fca5a5; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Preferências</h1>
+  <p class="sub">Guardadas só neste Mac. Recarregue a página no tablet para aplicar.</p>
+
+  <section>
+    <h2>Agenda</h2>
+    <p class="status" id="icsStatus">…</p>
+    <input id="icsUrl" type="password" autocomplete="off" placeholder="Cole aqui o link .ics">
+    <div class="row">
+      <button id="icsSave">Guardar</button>
+      <button id="icsRemove" class="sec">Remover</button>
+    </div>
+    <p class="help">No Outlook na web: Definições › Calendário › Calendários partilhados › Publicar um calendário › escolha o calendário e o nível de detalhe › Publicar › copie o link ICS (termina em .ics). Esse link dá acesso de leitura ao calendário; não o partilhe.</p>
+  </section>
+
+  <section>
+    <h2>Previsão do tempo</h2>
+    <p class="status" id="wxCurrent">…</p>
+    <div class="row">
+      <input id="wxQuery" placeholder="Procurar cidade…" autocomplete="off">
+      <button id="wxSearch">Procurar</button>
+    </div>
+    <ul id="wxResults"></ul>
+  </section>
+
+  <section>
+    <h2>Fuso horário</h2>
+    <select id="tz"></select>
+    <div class="row">
+      <button id="tzSave">Guardar</button>
+      <button id="tzMac" class="sec">Usar o do Mac</button>
+    </div>
+    <p class="help" id="tzHelp">O tablet mostra a hora do Mac neste fuso.</p>
+  </section>
+</main>
+<div id="toast"></div>
+<script>
+var state = null;
+var $ = function (id) { return document.getElementById(id); };
+var toastTimer = null;
+
+function toast(msg, err) {
+  var t = $("toast");
+  t.textContent = msg;
+  t.className = "show" + (err ? " err" : "");
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(function () { t.className = ""; }, 4000);
+}
+
+async function api(path, body) {
+  var opts = { headers: { "X-Deck-Settings": "1" } };
+  if (body) {
+    opts.method = "POST";
+    opts.headers["Content-Type"] = "application/json";
+    opts.body = JSON.stringify(body);
+  }
+  var r = await fetch(path, opts);
+  var d = {};
+  try { d = await r.json(); } catch (e) {}
+  if (!r.ok || d.ok === false) throw new Error(d.error || ("Erro " + r.status));
+  return d;
+}
+
+function render() {
+  var s = state;
+  var st = $("icsStatus");
+  if (s.has_ics) { st.textContent = "Configurado ✓ (" + s.ics_host + ")"; st.className = "status ok"; }
+  else { st.textContent = "Não configurado"; st.className = "status off"; }
+  $("icsRemove").disabled = !s.has_ics;
+  $("wxCurrent").textContent = s.weather.label + " (" + s.weather.latitude + ", " + s.weather.longitude + ")";
+  var sel = $("tz");
+  if (!sel.options.length) {
+    s.timezones.forEach(function (z) { var o = document.createElement("option"); o.value = o.textContent = z; sel.appendChild(o); });
+  }
+  sel.value = s.timezone;
+  $("tzHelp").textContent = "O tablet mostra a hora do Mac neste fuso. Fuso do Mac: " + s.mac_timezone + ".";
+}
+
+async function load() {
+  try { state = await api("/api/settings"); render(); }
+  catch (e) { toast(e.message, true); }
+}
+
+async function save(body, okMsg) {
+  try {
+    var d = await api("/api/settings", body);
+    state = d; render();
+    toast(typeof okMsg === "function" ? okMsg(d) : okMsg);
+    return true;
+  } catch (e) { toast(e.message, true); return false; }
+}
+
+$("icsSave").onclick = async function () {
+  var v = $("icsUrl").value.trim();
+  if (!v) { toast("Cole o link .ics primeiro", true); return; }
+  $("icsSave").disabled = true;
+  toast("A testar o link…");
+  var ok = await save({ ics_url: v }, function (d) { return "Agenda guardada: " + d.events + " eventos encontrados. Recarregue o tablet."; });
+  $("icsSave").disabled = false;
+  if (ok) $("icsUrl").value = "";
+};
+$("icsRemove").onclick = function () {
+  if (confirm("Remover a agenda?")) save({ ics_url: "" }, "Agenda removida. Recarregue o tablet.");
+};
+
+async function search() {
+  var q = $("wxQuery").value.trim();
+  if (q.length < 2) return;
+  var ul = $("wxResults");
+  ul.innerHTML = "";
+  try {
+    var d = await api("/api/settings/geocode?q=" + encodeURIComponent(q));
+    if (!d.results.length) { toast("Sem resultados", true); return; }
+    d.results.forEach(function (r) {
+      var li = document.createElement("li");
+      var b = document.createElement("button");
+      b.textContent = r.name;
+      var sm = document.createElement("small");
+      sm.textContent = " — " + [r.admin1, r.country].filter(Boolean).join(", ");
+      b.appendChild(sm);
+      b.onclick = async function () {
+        if (await save({ weather: { label: r.label, latitude: r.latitude, longitude: r.longitude } },
+                       "Local guardado: " + r.label + ". Recarregue o tablet.")) ul.innerHTML = "";
+      };
+      li.appendChild(b);
+      ul.appendChild(li);
+    });
+  } catch (e) { toast(e.message, true); }
+}
+$("wxSearch").onclick = search;
+$("wxQuery").onkeydown = function (e) { if (e.key === "Enter") search(); };
+
+$("tzSave").onclick = function () { save({ timezone: $("tz").value }, "Fuso horário guardado. Recarregue o tablet."); };
+$("tzMac").onclick = function () {
+  if (!state) return;
+  $("tz").value = state.mac_timezone;
+  save({ timezone: state.mac_timezone }, "Fuso do Mac aplicado. Recarregue o tablet.");
+};
+load();
+</script>
+</body>
+</html>

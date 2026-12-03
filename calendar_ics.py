@@ -1,0 +1,271 @@
+"""Agenda do dia a partir de um calendário ICS publicado (Outlook na web).
+
+O URL do ICS é um segredo (dá acesso de leitura ao calendário): fica só nas
+preferências locais (`settings.json`, via settings_store; `calendar.json` serve
+apenas de migração) e nunca é registado, devolvido pela API nem escrito no repositório.
+"""
+import datetime as dt
+import json
+import os
+import re
+import threading
+import time
+import urllib.request
+
+FETCH_INTERVAL_SEC = 300
+FETCH_TIMEOUT_SEC = 15
+USER_AGENT = "MacTabletDeck/1.0 (calendar sync)"
+
+_TEAMS_RE = re.compile(r"https://teams\.microsoft\.com/[^\s<>\"'\)\]]+", re.I)
+_URL_RE = re.compile(r"https?://\S+", re.I)
+_CANCEL_PREFIXES = ("cancelado:", "cancelada:", "canceled:", "cancelled:")
+_BUSY_MAP = {"FREE": "free", "BUSY": "busy", "OOF": "oof", "TENTATIVE": "tentative",
+             "WORKINGELSEWHERE": "busy"}
+
+
+def calendar_file(config_dir):
+    return os.environ.get("DECK_CALENDAR_FILE") or os.path.join(config_dir, "calendar.json")
+
+
+def _local_tz():
+    """Fuso local do Mac (com DST); recai no offset atual se não for possível resolver."""
+    try:
+        import zoneinfo
+        link = os.path.realpath("/etc/localtime")
+        if "zoneinfo/" in link:
+            return zoneinfo.ZoneInfo(link.split("zoneinfo/", 1)[1])
+    except Exception:
+        pass
+    return dt.datetime.now().astimezone().tzinfo
+
+
+def _s(v):
+    return "" if v is None else str(v)
+
+
+def _short_location(loc, teams_found):
+    loc = _s(loc).replace("\r", " ").replace("\n", " ").strip()
+    if not loc:
+        return ""
+    loc = _URL_RE.sub("", loc)
+    parts = [p.strip() for p in re.split(r"[;|]", loc) if p.strip()]
+    parts = [p for p in parts if not re.search(r"microsoft teams|reunião do teams|teams meeting", p, re.I)]
+    loc = "; ".join(parts).strip(" ;,-")
+    return loc[:80]
+
+
+def _find_teams(comp):
+    u = _s(comp.get("X-MICROSOFT-SKYPETEAMSMEETINGURL")).strip()
+    if u.startswith("https://teams.microsoft.com/"):
+        return u
+    for key in ("LOCATION", "DESCRIPTION"):
+        m = _TEAMS_RE.search(_s(comp.get(key)))
+        if m:
+            return m.group(0).rstrip(".,;")
+    return ""
+
+
+def _to_local_ts(v, tz):
+    """date/datetime -> (unix, datetime local, all_day)."""
+    if isinstance(v, dt.datetime):
+        if v.tzinfo is None:
+            v = v.replace(tzinfo=tz)
+        loc = v.astimezone(tz)
+        return int(loc.timestamp()), loc, False
+    d = dt.datetime(v.year, v.month, v.day, tzinfo=tz)
+    return int(d.timestamp()), d, True
+
+
+def parse_events(ics_bytes, start, end, tz=None):
+    """Expande o ICS entre start e end (datetimes com tz) e devolve eventos normalizados."""
+    import icalendar
+    import recurring_ical_events
+    tz = tz or _local_tz()
+    cal = icalendar.Calendar.from_ical(ics_bytes)
+    out = []
+    for ev in recurring_ical_events.of(cal).between(start, end):
+        if ev.name != "VEVENT":
+            continue
+        status = _s(ev.get("STATUS")).upper()
+        title = _s(ev.get("SUMMARY")).strip()
+        if status == "CANCELLED" or title.lower().startswith(_CANCEL_PREFIXES):
+            continue
+        ds = ev.get("DTSTART")
+        if ds is None:
+            continue
+        s_ts, s_loc, all_day = _to_local_ts(ds.dt, tz)
+        de = ev.get("DTEND")
+        if de is not None:
+            e_ts, e_loc, _ = _to_local_ts(de.dt, tz)
+        else:
+            dur = ev.get("DURATION")
+            delta = dur.dt if dur is not None else (dt.timedelta(days=1) if all_day else dt.timedelta(0))
+            e_loc = s_loc + delta
+            e_ts = int(e_loc.timestamp())
+        if not all_day and e_ts - s_ts >= 86400:
+            all_day = True  # eventos de vários dias (ex.: férias) tratam-se como "dia inteiro"
+        busy = _s(ev.get("X-MICROSOFT-CDO-BUSYSTATUS")).upper()
+        st = _BUSY_MAP.get(busy, "busy")
+        if status == "TENTATIVE":
+            st = "tentative"
+        teams = _find_teams(ev)
+        out.append({
+            "uid": "%s@%d" % (_s(ev.get("UID")), s_ts),
+            "title": title or "(sem título)",
+            "start": s_ts, "end": e_ts,
+            "start_str": s_loc.strftime("%H:%M"), "end_str": e_loc.strftime("%H:%M"),
+            "all_day": all_day,
+            "location": _short_location(ev.get("LOCATION"), bool(teams)),
+            "teams_url": teams,
+            "status": st,
+            "cancelled": False,
+        })
+    out.sort(key=lambda e: (e["start"], e["end"]))
+    return out
+
+
+def window_events(ics_bytes, now_ts=None, tz=None):
+    tz = tz or _local_tz()
+    now = dt.datetime.fromtimestamp(now_ts if now_ts else time.time(), tz)
+    return parse_events(ics_bytes, now - dt.timedelta(days=1), now + dt.timedelta(days=2), tz)
+
+
+def fetch_ics(url):
+    if url.startswith("file://"):
+        with open(url[7:], "rb") as f:
+            return f.read()
+    if not url.lower().startswith("https://") and not url.lower().startswith("http://"):
+        raise ValueError("esquema inválido")
+    req = urllib.request.Request(url, headers={"User-Agent": USER_AGENT})
+    with urllib.request.urlopen(req, timeout=FETCH_TIMEOUT_SEC) as r:
+        return r.read()
+
+
+def test_url(url, tz):
+    """Descarrega e analisa o ICS; devolve nº de eventos ou levanta ValueError (PT, sem o URL)."""
+    try:
+        data = fetch_ics(url)
+    except Exception:
+        raise ValueError("Não foi possível descarregar o calendário (verifique o link e a ligação)")
+    try:
+        return len(window_events(data, tz=tz))
+    except Exception:
+        raise ValueError("O link não devolveu um calendário ICS válido")
+
+
+class CalendarWatcher:
+    def __init__(self, config_dir, store=None):
+        self._dir = config_dir
+        self._store = store
+        self._refresh_lock = threading.Lock()
+        self._lock = threading.Lock()
+        self._events = []
+        self._status = {"ok": False, "error": "Calendário não configurado", "last_fetch": None,
+                        "configured": False}
+        self._started = False
+
+    @property
+    def _tz(self):
+        if self._store is not None:
+            try:
+                return self._store.tzinfo()
+            except Exception:
+                pass
+        return _local_tz()
+
+    # -- configuração (o URL nunca sai deste módulo) --
+    def _read_url(self):
+        if self._store is not None:
+            return (self._store.get().get("ics_url") or "").strip() or None
+        try:
+            with open(calendar_file(self._dir), "r", encoding="utf-8") as f:
+                url = (json.load(f).get("ics_url") or "").strip()
+            return url or None
+        except Exception:
+            return None
+
+    def start(self):
+        with self._lock:
+            if self._started:
+                return
+            self._started = True
+        threading.Thread(target=self._loop, name="deck-calendar", daemon=True).start()
+
+    def _loop(self):
+        while True:
+            try:
+                self.refresh()
+            except Exception:
+                pass
+            time.sleep(FETCH_INTERVAL_SEC)
+
+    def refresh(self):
+        with self._refresh_lock:
+            self._refresh()
+
+    def refresh_async(self):
+        threading.Thread(target=self.refresh, name="deck-calendar-now", daemon=True).start()
+
+    def _refresh(self):
+        url = self._read_url()
+        tz = self._tz
+        if not url:
+            with self._lock:
+                self._events = []
+                self._status = {"ok": False, "error": "Calendário não configurado",
+                                "last_fetch": None, "configured": False}
+            return
+        try:
+            events = window_events(fetch_ics(url), tz=tz)
+        except Exception:
+            # Mensagem genérica de propósito: exceções de urllib podem conter o URL.
+            with self._lock:
+                self._status = {"ok": False, "error": "Falha ao obter o calendário",
+                                "last_fetch": self._status.get("last_fetch"), "configured": True}
+            return
+        with self._lock:
+            self._events = events
+            self._status = {"ok": True, "last_fetch": int(time.time()), "configured": True}
+
+    def status(self):
+        with self._lock:
+            return dict(self._status)
+
+    def today(self, now_ts=None):
+        now_ts = int(now_ts if now_ts else time.time())
+        now = dt.datetime.fromtimestamp(now_ts, self._tz)
+        d0 = now.replace(hour=0, minute=0, second=0, microsecond=0)
+        d1 = d0 + dt.timedelta(days=1)
+        a, b = int(d0.timestamp()), int(d1.timestamp())
+        with self._lock:
+            evs = list(self._events)
+        res = [dict(e) for e in evs
+               if e["start"] < b and (e["end"] > a or (e["end"] == e["start"] and e["start"] >= a))]
+        res.sort(key=lambda e: (0 if e["all_day"] else 1, e["start"], e["end"]))
+        nxt = None
+        for e in res:
+            if e["all_day"]:
+                continue
+            e["in_progress"] = e["start"] <= now_ts < e["end"]
+            if nxt is None and e["end"] > now_ts and e["status"] != "free":
+                nxt = e
+        for e in res:
+            e.setdefault("in_progress", False)
+            e["starts_in_min"] = None
+            if not e["all_day"] and e["start"] > now_ts:
+                e["starts_in_min"] = int((e["start"] - now_ts + 59) // 60)
+        return {"events": res, "next_uid": nxt["uid"] if nxt else None, "now": now_ts}
+
+    def event(self, uid):
+        with self._lock:
+            for e in self._events:
+                if e["uid"] == uid:
+                    return dict(e)
+        return None
+
+    def next_str(self):
+        t = self.today()
+        for e in t["events"]:
+            if e["uid"] == t["next_uid"]:
+                return e["start_str"]
+        return None
