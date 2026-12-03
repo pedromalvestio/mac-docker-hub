@@ -1400,7 +1400,9 @@
   <script>
     var DIAS = ["Dom", "Seg", "Ter", "Qua", "Qui", "Sex", "Sáb"];
     var MESES = ["Jan", "Fev", "Mar", "Abr", "Mai", "Jun", "Jul", "Ago", "Set", "Out", "Nov", "Dez"];
-    var TABS = ["deck", "media", "monitor", "weather", "clock"];
+    var ALL_TABS = ["deck", "media", "monitor", "weather", "clock"];
+    var TABS = ALL_TABS.slice(0);
+    var pagesApplied = false;
     var currentTab = "deck";
     var autoEnabled = false;
     var autoTimer = null;
@@ -1584,7 +1586,15 @@
       document.getElementById("bigDate").innerHTML = dateStr;
     }
 
+    function isShownTab(name) {
+      for (var i = 0; i < TABS.length; i++) {
+        if (TABS[i] === name) return true;
+      }
+      return false;
+    }
+
     function selectTab(name, userClick, dir) {
+      if (!isShownTab(name)) return;
       if (userClick && autoEnabled) {
         toggleAuto();
       }
@@ -1613,11 +1623,11 @@
         clock: "tabClock"
       };
       var animCls = "";
-      if (name !== prevTab && dir) {
+      if (name !== prevTab && dir && dir !== "none") {
         animCls = (dir === "left") ? " slide-from-left" : " slide-from-right";
       }
-      for (var i = 0; i < TABS.length; i++) {
-        var k = TABS[i];
+      for (var i = 0; i < ALL_TABS.length; i++) {
+        var k = ALL_TABS[i];
         var el = document.getElementById(views[k]);
         if (k === name) {
           if (name !== prevTab) {
@@ -1629,6 +1639,46 @@
         document.getElementById(tabs[k]).className = (k === name) ? "icon-btn active" : "icon-btn";
       }
       fitLayout();
+    }
+
+    function applyPages(pages) {
+      var list = [];
+      var tabIds = {
+        deck: "tabDeck",
+        media: "tabMedia",
+        monitor: "tabMonitor",
+        weather: "tabWeather",
+        clock: "tabClock"
+      };
+      var i, j, id, dup;
+      if (pages && Object.prototype.toString.call(pages) === "[object Array]") {
+        for (i = 0; i < pages.length; i++) {
+          id = pages[i];
+          if (typeof id !== "string" || !tabIds.hasOwnProperty(id)) continue;
+          dup = false;
+          for (j = 0; j < list.length; j++) {
+            if (list[j] === id) { dup = true; break; }
+          }
+          if (!dup) list.push(id);
+        }
+      }
+      if (list.length === 0) list = ALL_TABS.slice(0);
+      TABS = list;
+      var bar = document.getElementById("tabDeck").parentNode;
+      for (i = 0; i < TABS.length; i++) {
+        var btn = document.getElementById(tabIds[TABS[i]]);
+        bar.appendChild(btn);
+        btn.style.display = "";
+      }
+      for (i = 0; i < ALL_TABS.length; i++) {
+        if (!isShownTab(ALL_TABS[i])) {
+          document.getElementById(tabIds[ALL_TABS[i]]).style.display = "none";
+        }
+      }
+      if (!pagesApplied || !isShownTab(currentTab)) {
+        selectTab(TABS[0], false, "none");
+      }
+      pagesApplied = true;
     }
 
     function swipeTab(delta) {
@@ -2556,6 +2606,7 @@
     xhrGet("/api/config", function(err, cfg) {
       if (!err && cfg) {
         renderConfig(cfg);
+        applyPages(cfg.pages);
       }
     });
 
