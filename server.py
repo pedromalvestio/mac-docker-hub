@@ -1378,11 +1378,16 @@ class DeckHandler(BaseHTTPRequestHandler):
         if st.get("error"):
             status["error"] = st["error"]
         t = CALENDAR.today()
-        events = [{k: v for k, v in e.items() if k != "teams_url"} | {"teams": bool(e.get("teams_url"))}
-                  for e in t["events"]]
+        tm = CALENDAR.tomorrow(t["now"])
+
+        def _pub(lst):
+            return [{k: v for k, v in e.items() if k != "teams_url"} | {"teams": bool(e.get("teams_url"))}
+                    for e in lst]
+        events = _pub(t["events"])
         cals = [{"id": c["id"], "name": c["name"], "color": c["color"], "ok": c["ok"]}
                 for c in CALENDAR.calendars_status()]
         self._send_json({"ok": True, "status": status, "events": events, "calendars": cals,
+                         "tomorrow": _pub(tm["events"]), "tomorrow_date": tm["date"],
                          "next_uid": t["next_uid"], "now": t["now"]})
 
     def do_GET(self):
@@ -1438,7 +1443,7 @@ class DeckHandler(BaseHTTPRequestHandler):
             self._settings_post()
             return
         if path not in ("/api/action", "/api/pomodoro_alert", "/api/outlook/seen", "/api/outlook/open",
-                    "/api/calendar/join"):
+                    "/api/calendar/join", "/api/calendar/open"):
             self.send_error(HTTPStatus.NOT_FOUND, "Not found")
             return
         length = int(self.headers.get("Content-Length", "0"))
@@ -1460,6 +1465,25 @@ class DeckHandler(BaseHTTPRequestHandler):
                 return
             try:
                 subprocess.Popen(["open", url])
+                self._send_json({"ok": True})
+            except Exception as exc:
+                self._send_json({"ok": False, "error": str(exc)})
+            return
+
+        if path == "/api/calendar/open":
+            # Abre no Mac a app do calendário do evento: Google → browser, resto → Outlook
+            if not self._outlook_allowed():
+                return
+            cal_id = str(data.get("cal_id", ""))
+            host = ""
+            for c in CALENDAR._meta():
+                if c["id"] == cal_id:
+                    host = (c.get("host") or "").lower()
+                    break
+            cmd = (["open", "https://calendar.google.com/calendar/r/day"] if "google" in host
+                   else ["open", "-a", "Microsoft Outlook"])
+            try:
+                subprocess.Popen(cmd)
                 self._send_json({"ok": True})
             except Exception as exc:
                 self._send_json({"ok": False, "error": str(exc)})
