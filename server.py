@@ -2,6 +2,8 @@
 """Servidor local leve para transformar um tablet Android antigo em Deck + Monitor para macOS."""
 
 import ctypes
+import hashlib
+import ipaddress
 import json
 import os
 import re
@@ -9,14 +11,18 @@ import shutil
 import socket
 import subprocess
 import sys
+import tempfile
 import threading
 import time
 import urllib.error
+import urllib.parse
 import urllib.request
+from collections import OrderedDict
 from http import HTTPStatus
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
-BASE_DIR = os.path.dirname(os.path.abspath(__file__))
+BASE_DIR = (sys._MEIPASS if getattr(sys, "frozen", False) and hasattr(sys, "_MEIPASS")
+            else os.path.dirname(os.path.abspath(__file__)))
 STATIC_DIR = os.path.join(BASE_DIR, "static")
 TEMP_BIN = os.path.join(BASE_DIR, "temp_sensor")
 TEMP_SRC = os.path.join(BASE_DIR, "temp_sensor.c")
@@ -89,6 +95,8 @@ def get_local_ip():
 def ensure_binary(bin_path, src_path, frameworks):
     if os.path.exists(bin_path):
         return True
+    if getattr(sys, "frozen", False):
+        return False  # app empacotado: nunca compila
     if not os.path.exists(src_path):
         return False
     cmd = ["clang", "-O2"]
@@ -229,121 +237,552 @@ def _read_volume_settings():
     return vol, muted
 
 
-def read_now_playing():
-    vol, muted = _read_volume_settings()
-    base = {
+# ---------------------------------------------------------------------------
+# Now playing (Spotify / Music / Chrome / Safari)
+# ---------------------------------------------------------------------------
+
+MEDIA_IDLE_TITLE = "Nada em reprodução"
+MEDIA_IDLE_ARTIST = "Toque Play para iniciar"
+FIELD_SEP = "|~|"
+REC_SEP = "@@@@"
+
+# (substring da URL, site, tipo, host usado para validar a aba antes de controlar)
+MEDIA_SITES = [
+    ("music.youtube.com", "YouTube Music", "music", "music.youtube.com"),
+    ("youtube.com/watch", "YouTube", "video", "youtube.com"),
+    ("youtube.com/shorts", "YouTube", "video", "youtube.com"),
+    ("open.spotify.com", "Spotify Web", "music", "open.spotify.com"),
+    ("soundcloud.com", "SoundCloud", "music", "soundcloud.com"),
+    ("twitch.tv", "Twitch", "video", "twitch.tv"),
+]
+
+# Corpo JS (apenas aspas simples, sem barras invertidas) -> devolve JSON string
+_MEDIA_PROBE_JS = (
+    "(function(){var m=document.querySelector('video, audio');"
+    "var ms=navigator.mediaSession;var md=ms&&ms.metadata;var art='';"
+    "if(md&&md.artwork&&md.artwork.length){art=md.artwork[md.artwork.length-1].src||'';}"
+    "return JSON.stringify({paused:m?m.paused:null,t:m?m.currentTime:null,d:m?m.duration:null,"
+    "ps:ms?ms.playbackState:null,title:md?md.title:'',artist:md?md.artist:'',album:md?md.album:'',"
+    "art:art,dt:document.title});})()"
+)
+
+_JS_DISABLED_MARKERS = ("turned off", "Allow JavaScript", "Apple Events")
+
+_ART_DIR = os.path.join(tempfile.gettempdir(), "macdeck_art")
+_ART_LOCK = threading.Lock()
+_ART_SRC = OrderedDict()    # key -> origem (url http(s) ou caminho de ficheiro gerado por nós)
+_ART_CACHE = OrderedDict()  # key -> (bytes, content-type)  (LRU pequeno)
+_ART_SRC_MAX = 64
+_ART_CACHE_MAX = 8
+_ART_KEY_RE = re.compile(r"^[0-9a-f]{12}$")
+_music_art_state = {"pid": None, "path": None}
+
+
+def _as_float(v):
+    if v is None:
+        return None
+    try:
+        f = float(str(v).strip().replace(",", "."))
+    except (TypeError, ValueError):
+        return None
+    if f != f or f in (float("inf"), float("-inf")):
+        return None
+    return f
+
+
+def _as_script_str(s):
+    return s.replace("\\", "\\\\").replace('"', '\\"')
+
+
+def register_artwork(src):
+    """Regista uma origem de artwork e devolve o caminho '/api/artwork?k=...' (ou None)."""
+    if not src:
+        return None
+    key = hashlib.sha1(src.encode("utf-8", "replace")).hexdigest()[:12]
+    with _ART_LOCK:
+        _ART_SRC[key] = src
+        _ART_SRC.move_to_end(key)
+        while len(_ART_SRC) > _ART_SRC_MAX:
+            _ART_SRC.popitem(last=False)
+    return "/api/artwork?k=" + key
+
+
+def _sniff_image(data, fallback="image/jpeg"):
+    if data[:3] == b"\xff\xd8\xff":
+        return "image/jpeg"
+    if data[:8] == b"\x89PNG\r\n\x1a\n":
+        return "image/png"
+    if data[:4] == b"GIF8":
+        return "image/gif"
+    if data[:4] == b"RIFF" and data[8:12] == b"WEBP":
+        return "image/webp"
+    return fallback
+
+
+def _is_private_host(host):
+    host = (host or "").lower()
+    if host in ("localhost", "") or host.endswith(".local") or host.endswith(".localhost"):
+        return True
+    try:
+        ip = ipaddress.ip_address(host)
+        return ip.is_private or ip.is_loopback or ip.is_link_local or ip.is_reserved
+    except ValueError:
+        return False
+
+
+def load_artwork(key):
+    """Devolve (bytes, content_type) para uma key conhecida, ou None."""
+    if not _ART_KEY_RE.match(key or ""):
+        return None
+    with _ART_LOCK:
+        if key in _ART_CACHE:
+            _ART_CACHE.move_to_end(key)
+            return _ART_CACHE[key]
+        src = _ART_SRC.get(key)
+    if not src:
+        return None
+
+    data, ctype = None, None
+    try:
+        if src.startswith("//"):
+            src = "https:" + src
+        if src.startswith("http://") or src.startswith("https://"):
+            host = urllib.parse.urlparse(src).hostname
+            if _is_private_host(host):
+                return None
+            req = urllib.request.Request(src, headers={"User-Agent": "Mozilla/5.0 (Macintosh) MacDeck/1.0", "Accept": "image/jpeg,image/png,image/gif;q=0.8"})
+            with urllib.request.urlopen(req, timeout=5) as resp:
+                data = resp.read(6 * 1024 * 1024)
+                ctype = (resp.headers.get("Content-Type") or "").split(";")[0].strip()
+        else:
+            real = os.path.realpath(src)
+            if not real.startswith(os.path.realpath(_ART_DIR) + os.sep) or not os.path.isfile(real):
+                return None
+            with open(real, "rb") as f:
+                data = f.read(6 * 1024 * 1024)
+    except Exception:
+        return None
+    if not data:
+        return None
+    if not ctype or not ctype.startswith("image/"):
+        ctype = _sniff_image(data)
+    with _ART_LOCK:
+        _ART_CACHE[key] = (data, ctype)
+        _ART_CACHE.move_to_end(key)
+        while len(_ART_CACHE) > _ART_CACHE_MAX:
+            _ART_CACHE.popitem(last=False)
+    return data, ctype
+
+
+def _empty_media(vol, muted, js_disabled=False):
+    return {
         "active": False,
         "playing": False,
-        "title": "Nada em reprodução",
-        "artist": "Toque Play para iniciar",
+        "title": MEDIA_IDLE_TITLE,
+        "artist": MEDIA_IDLE_ARTIST,
+        "album": "",
         "source": "",
+        "site": "",
+        "kind": "music",
+        "artwork": None,
+        "position_s": None,
+        "duration_s": None,
         "volume": vol,
         "muted": muted,
+        "js_disabled": js_disabled,
+        "target": None,
     }
 
-    if _is_running("Spotify"):
-        out = _run_osascript(
-            'tell application "Spotify"\n'
-            '  set st to player state as string\n'
-            '  if st is "stopped" then return "stopped|||"\n'
-            '  return st & "|||" & (name of current track) & "|||" & (artist of current track) & "|||" & (album of current track)\n'
-            'end tell'
-        )
-        if out:
-            parts = out.split("|||")
-            st = parts[0] if len(parts) > 0 else "stopped"
-            if st != "stopped" and len(parts) >= 3 and parts[1]:
-                return {
-                    "active": True,
-                    "playing": (st == "playing"),
-                    "title": parts[1],
-                    "artist": parts[2] + (f" · {parts[3]}" if len(parts) > 3 and parts[3] else ""),
-                    "source": "Spotify",
-                    "volume": vol,
-                    "muted": muted,
-                }
 
-    if _is_running("Music"):
-        out = _run_osascript(
+def _make_media(vol, muted, **kw):
+    m = _empty_media(vol, muted)
+    m["active"] = True
+    m.update(kw)
+    return m
+
+
+def _read_spotify_app():
+    out = _run_osascript(
+        'tell application "Spotify"\n'
+        '  set st to player state as string\n'
+        '  if st is "stopped" then return "stopped"\n'
+        '  set aurl to ""\n'
+        '  try\n'
+        '    set aurl to artwork url of current track\n'
+        '  end try\n'
+        '  return st & "|||" & (name of current track) & "|||" & (artist of current track) & "|||" & (album of current track)'
+        ' & "|||" & aurl & "|||" & (player position as string) & "|||" & (duration of current track as string)\n'
+        'end tell'
+    )
+    if not out:
+        return None
+    p = out.split("|||")
+    if p[0] == "stopped" or len(p) < 3 or not p[1]:
+        return None
+    p += [""] * (7 - len(p))
+    dur = _as_float(p[6])
+    return {
+        "playing": p[0] == "playing",
+        "title": p[1], "artist": p[2], "album": p[3],
+        "artwork": register_artwork(p[4]) if p[4].startswith("http") else None,
+        "position_s": _as_float(p[5]),
+        "duration_s": (dur / 1000.0) if dur is not None else None,
+        "source": "Spotify", "target": {"app": "Spotify"},
+    }
+
+
+def _music_artwork_path(pid):
+    """Extrai a capa da faixa atual do Music para um ficheiro em cache (ou None)."""
+    if not pid:
+        return None
+    if _music_art_state["pid"] == pid:
+        return _music_art_state["path"]
+    try:
+        os.makedirs(_ART_DIR, exist_ok=True)
+    except OSError:
+        return None
+    safe = re.sub(r"[^A-Za-z0-9]", "", pid)[:40]
+    path = os.path.join(_ART_DIR, safe + ".img")
+    if not os.path.isfile(path):
+        _run_osascript(
             'tell application "Music"\n'
-            '  set st to player state as string\n'
-            '  if st is "stopped" then return "stopped|||"\n'
-            '  return st & "|||" & (name of current track) & "|||" & (artist of current track) & "|||" & (album of current track)\n'
+            '  try\n'
+            '    set d to raw data of artwork 1 of current track\n'
+            f'    set fp to open for access POSIX file "{_as_script_str(path)}" with write permission\n'
+            '    set eof fp to 0\n'
+            '    write d to fp\n'
+            '    close access fp\n'
+            '  on error\n'
+            '    return "err"\n'
+            '  end try\n'
+            'end tell',
+            timeout=3,
+        )
+    ok = False
+    try:
+        with open(path, "rb") as f:
+            head = f.read(2048)
+        idx = [i for i in (head.find(b"\xff\xd8\xff"), head.find(b"\x89PNG")) if i >= 0]
+        if idx and min(idx) > 0:  # cabeçalho extra antes da imagem
+            with open(path, "rb") as f:
+                full = f.read()
+            with open(path, "wb") as f:
+                f.write(full[min(idx):])
+        ok = bool(idx)
+    except OSError:
+        ok = False
+    if not ok:
+        try:
+            os.remove(path)
+        except OSError:
+            pass
+    _music_art_state["pid"] = pid
+    _music_art_state["path"] = path if ok else None
+    return _music_art_state["path"]
+
+
+def _read_music_app():
+    out = _run_osascript(
+        'tell application "Music"\n'
+        '  set st to player state as string\n'
+        '  if st is "stopped" then return "stopped"\n'
+        '  set pid to ""\n'
+        '  try\n'
+        '    set pid to persistent ID of current track\n'
+        '  end try\n'
+        '  return st & "|||" & (name of current track) & "|||" & (artist of current track) & "|||" & (album of current track)'
+        ' & "|||" & pid & "|||" & (player position as string) & "|||" & (duration of current track as string)\n'
+        'end tell'
+    )
+    if not out:
+        return None
+    p = out.split("|||")
+    if p[0] == "stopped" or len(p) < 3 or not p[1]:
+        return None
+    p += [""] * (7 - len(p))
+    art = _music_artwork_path(p[4])
+    return {
+        "playing": p[0] == "playing",
+        "title": p[1], "artist": p[2], "album": p[3],
+        "artwork": register_artwork(art) if art else None,
+        "position_s": _as_float(p[5]),
+        "duration_s": _as_float(p[6]),
+        "source": "Apple Music", "target": {"app": "Music"},
+    }
+
+
+def _classify_url(url):
+    for needle, site, kind, host in MEDIA_SITES:
+        if needle in url:
+            return site, kind, host
+    return None
+
+
+def _youtube_id(url):
+    m = re.search(r"[?&]v=([A-Za-z0-9_-]{6,15})", url) or re.search(r"youtube\.com/shorts/([A-Za-z0-9_-]{6,15})", url)
+    return m.group(1) if m else None
+
+
+def _clean_tab_title(title):
+    t = re.sub(r"^\(\d+\)\s*", "", title or "")
+    t = re.sub(r"\s*[-–|:]\s*(?:on\s+)?(YouTube Music|YouTube|Spotify|SoundCloud|Twitch)\s*$", "", t).strip()
+    return t
+
+
+def _browser_list_script(app):
+    cond = " or ".join(f'u contains "{n}"' for n, _s, _k, _h in MEDIA_SITES)
+    js = _as_script_str(_MEDIA_PROBE_JS)
+    if app == "Safari":
+        titles = "name of every tab of window wi"
+        run_js = f'do JavaScript "{js}" in tab ti of window wi'
+    else:
+        titles = "title of every tab of window wi"
+        run_js = f'execute (tab ti of window wi) javascript "{js}"'
+    return (
+        f'tell application "{app}"\n'
+        '  set out to ""\n'
+        '  repeat with wi from 1 to (count of windows)\n'
+        '    set urls to URL of every tab of window wi\n'
+        f'    set ttls to {titles}\n'
+        '    repeat with ti from 1 to (count of urls)\n'
+        '      set u to item ti of urls\n'
+        '      if u is not missing value and u starts with "http" then\n'
+        f'        if {cond} then\n'
+        '          set r to ""\n'
+        '          try\n'
+        f'            set r to {run_js}\n'
+        '            if r is missing value then set r to ""\n'
+        '          on error e\n'
+        '            set r to "ERR:" & e\n'
+        '          end try\n'
+        f'          set out to out & wi & "{FIELD_SEP}" & ti & "{FIELD_SEP}" & u & "{FIELD_SEP}" & (item ti of ttls) & "{FIELD_SEP}" & r & "{REC_SEP}"\n'
+        '        end if\n'
+        '      end if\n'
+        '    end repeat\n'
+        '  end repeat\n'
+        '  return out\n'
+        'end tell'
+    )
+
+
+def _parse_browser_output(app, out):
+    """Interpreta a saída do script; devolve (lista de candidatos, js_disabled)."""
+    cands = []
+    js_disabled = False
+    for rec in (out or "").split(REC_SEP):
+        parts = rec.strip().split(FIELD_SEP, 4)
+        if len(parts) < 5:
+            continue
+        try:
+            wi, ti = int(parts[0]), int(parts[1])
+        except ValueError:
+            continue
+        url, tab_title, raw = parts[2], parts[3], parts[4].strip()
+        cls = _classify_url(url)
+        if not cls:
+            continue
+        site, kind, host = cls
+        info = None
+        if raw.startswith("ERR:"):
+            if any(mk in raw for mk in _JS_DISABLED_MARKERS):
+                js_disabled = True
+        else:
+            try:
+                info = json.loads(raw)
+            except ValueError:
+                info = None
+        playing = None
+        has_media = False
+        title = _clean_tab_title(tab_title)
+        artist = album = art_src = ""
+        pos = dur = None
+        if isinstance(info, dict):
+            paused = info.get("paused")
+            ps = info.get("ps")
+            playing = (paused is False) or (ps == "playing")
+            has_media = (paused is not None) or (ps in ("playing", "paused"))
+            title =info.get("title") or _clean_tab_title(info.get("dt") or tab_title) or title
+            artist = info.get("artist") or ""
+            album = info.get("album") or ""
+            art_src = info.get("art") or ""
+            pos = _as_float(info.get("t"))
+            dur = _as_float(info.get("d"))
+        if art_src.startswith("//"):
+            art_src = "https:" + art_src
+        if not art_src.startswith("http"):
+            art_src = ""
+        if site == "YouTube":
+            # JPEG simples do i.ytimg (a arte do mediaSession pode vir em AVIF, que o Android 4.2 não lê)
+            vid = _youtube_id(url)
+            if vid:
+                art_src = f"https://i.ytimg.com/vi/{vid}/hqdefault.jpg"
+        cands.append({
+            "playing": playing, "title": title or site, "artist": artist, "album": album,
+            "artwork": register_artwork(art_src) if art_src else None,
+            "position_s": pos, "duration_s": dur, "has_media": has_media,
+            "source": "Safari" if app == "Safari" else "Chrome", "site": site, "kind": kind,
+            "target": {"app": "Safari" if app == "Safari" else "Google Chrome",
+                       "window": wi, "tab": ti, "site": site, "host": host},
+        })
+    return cands, js_disabled
+
+
+def _read_browser(app):
+    """Lê as abas de média de um browser. Devolve (melhor candidato | None, js_disabled)."""
+    out = _run_osascript(_browser_list_script(app), timeout=3)
+    cands, js_disabled = _parse_browser_output(app, out)
+    if not cands:
+        return None, js_disabled
+
+    def tab_key(c):
+        t = c["target"]
+        return (t["app"], t["window"], t["tab"])
+
+    for c in cands:
+        if c["playing"]:
+            _LAST_BROWSER_TAB[app] = tab_key(c)
+            return c, js_disabled
+    # Nada a tocar: manter o separador que tocou por último (ex.: vídeo em pausa),
+    # depois um separador com média carregada e já iniciada, e só então o primeiro.
+    last = _LAST_BROWSER_TAB.get(app)
+    for c in cands:
+        if last and tab_key(c) == last:
+            return c, js_disabled
+    started = [c for c in cands if c.get("has_media") and (c.get("position_s") or 0) > 0]
+    if started:
+        return started[0], js_disabled
+    with_media = [c for c in cands if c.get("has_media")]
+    return (with_media or cands)[0], js_disabled
+
+
+_LAST_BROWSER_TAB = {}
+
+
+def read_now_playing():
+    vol, muted = _read_volume_settings()
+
+    def done(c, js_disabled=False):
+        keys = ("playing", "title", "artist", "album", "artwork", "position_s", "duration_s",
+                "source", "site", "kind", "target")
+        kw = dict((k, c[k]) for k in keys if k in c)
+        return _make_media(vol, muted, js_disabled=js_disabled, **kw)
+
+    paused_native = []
+    for name, proc, reader in (("Spotify", "Spotify", _read_spotify_app), ("Music", "Music", _read_music_app)):
+        if _is_running(proc):
+            c = reader()
+            if c:
+                if c["playing"]:
+                    return done(c)
+                paused_native.append(c)
+
+    browser_hits = []
+    js_dis = False
+    for app, proc in (("Google Chrome", "Google Chrome"), ("Safari", "Safari")):
+        if _is_running(proc):
+            c, dis = _read_browser(app)
+            js_dis = js_dis or dis
+            if c:
+                if c["playing"]:
+                    return done(c, dis)
+                browser_hits.append((c, dis))
+
+    if paused_native:
+        return done(paused_native[0], js_dis)
+    if browser_hits:
+        c, dis = browser_hits[0]
+        return done(c, dis)
+    return _empty_media(vol, muted, js_dis)
+
+
+# ---------------------------------------------------------------------------
+# Controlo de média (dirigido ao player que está realmente ativo)
+# ---------------------------------------------------------------------------
+
+_MEDIA_APP_CMD = {"play_pause": "playpause", "next": "next track", "prev": "previous track"}
+
+# site -> {play/next/prev: seletor CSS do botão (ou None)}; prev "back" = history.back()
+_SITE_BUTTONS = {
+    "YouTube": {"play_pause": None, "next": ".ytp-next-button", "prev": "back"},
+    "YouTube Music": {"play_pause": "#play-pause-button", "next": ".next-button", "prev": ".previous-button"},
+    "SoundCloud": {"play_pause": ".playControl", "next": ".skipControl__next", "prev": ".skipControl__previous"},
+    "Spotify Web": {"play_pause": "[data-testid='control-button-playpause']",
+                    "next": "[data-testid='control-button-skip-forward']",
+                    "prev": "[data-testid='control-button-skip-back']"},
+    "Twitch": {"play_pause": None, "next": None, "prev": None},
+}
+
+
+def _media_control_js(site, key):
+    """JS (aspas simples) para executar na aba; None se a ação não é suportada."""
+    btns = _SITE_BUTTONS.get(site, {})
+    if key == "play_pause":
+        sel = btns.get("play_pause")
+        fallback = ('var b=document.querySelector("' + sel + '");if(b){b.click();}') if sel else ""
+        return ("var m=document.querySelector('video, audio');"
+                "if(m){m.paused?m.play():m.pause();}else{" + fallback + "}")
+    sel = btns.get(key)
+    if sel == "back":
+        return "history.back();"
+    if not sel:
+        return None
+    return "var b=document.querySelector(\"" + sel + "\");if(b){b.click();}"
+
+
+def _media_action_script(target, key):
+    """Gera o AppleScript para controlar `target`; None se não suportado."""
+    app = (target or {}).get("app")
+    if app in ("Spotify", "Music"):
+        return f'tell application "{app}" to {_MEDIA_APP_CMD.get(key, "playpause")}'
+    if app in ("Google Chrome", "Safari") and target.get("window") and target.get("tab"):
+        js = _media_control_js(target.get("site", ""), key)
+        if js is None:
+            return None
+        wi, ti = int(target["window"]), int(target["tab"])
+        host = _as_script_str(target.get("host", ""))
+        js = _as_script_str(js)
+        if app == "Safari":
+            urlref = f"URL of tab {ti} of window {wi}"
+            run = f'do JavaScript "{js}" in tab {ti} of window {wi}'
+        else:
+            urlref = f"URL of tab {ti} of window {wi}"
+            run = f'execute (tab {ti} of window {wi}) javascript "{js}"'
+        return (
+            f'tell application "{app}"\n'
+            f'  if (URL of tab {ti} of window {wi}) contains "{host}" then\n'
+            f'    {run}\n'
+            '    return "ok"\n'
+            '  end if\n'
+            '  return "moved"\n'
             'end tell'
         )
-        if out:
-            parts = out.split("|||")
-            st = parts[0] if len(parts) > 0 else "stopped"
-            if st != "stopped" and len(parts) >= 3 and parts[1]:
-                return {
-                    "active": True,
-                    "playing": (st == "playing"),
-                    "title": parts[1],
-                    "artist": parts[2] + (f" · {parts[3]}" if len(parts) > 3 and parts[3] else ""),
-                    "source": "Apple Music",
-                    "volume": vol,
-                    "muted": muted,
-                }
+    return None
 
-    if _is_running("Google Chrome"):
-        out = _run_osascript(
-            'tell application "Google Chrome"\n'
-            '  if (count of windows) is 0 then return ""\n'
-            '  repeat with w in windows\n'
-            '    repeat with t in tabs of w\n'
-            '      set u to URL of t\n'
-            '      if u contains "youtube.com/watch" or u contains "music.youtube.com" or u contains "open.spotify.com" or u contains "soundcloud.com" or u contains "twitch.tv" then\n'
-            '        return (title of t) & "|||" & u\n'
-            '      end if\n'
-            '    end repeat\n'
-            '  end repeat\n'
-            'end tell'
-        )
-        if out and "|||" in out:
-            title_raw, url_raw = out.split("|||", 1)
-            title = re.sub(r"\s*[-–]\s*(YouTube Music|YouTube|Spotify).*$", "", title_raw).strip()
-            src = "YouTube Music" if "music.youtube.com" in url_raw else ("Spotify Web" if "spotify.com" in url_raw else "YouTube · Chrome")
-            if title:
-                return {
-                    "active": True,
-                    "playing": True,
-                    "title": title,
-                    "artist": src,
-                    "source": "Chrome",
-                    "volume": vol,
-                    "muted": muted,
-                }
 
-    if _is_running("Safari"):
-        out = _run_osascript(
-            'tell application "Safari"\n'
-            '  if (count of windows) is 0 then return ""\n'
-            '  repeat with w in windows\n'
-            '    repeat with t in tabs of w\n'
-            '      set u to URL of t\n'
-            '      if u contains "youtube.com/watch" or u contains "music.youtube.com" or u contains "open.spotify.com" then\n'
-            '        return (name of t) & "|||" & u\n'
-            '      end if\n'
-            '    end repeat\n'
-            '  end repeat\n'
-            'end tell'
-        )
-        if out and "|||" in out:
-            title_raw, url_raw = out.split("|||", 1)
-            title = re.sub(r"\s*[-–]\s*(YouTube Music|YouTube|Spotify).*$", "", title_raw).strip()
-            src = "YouTube · Safari" if "youtube" in url_raw else "Safari"
-            if title:
-                return {
-                    "active": True,
-                    "playing": True,
-                    "title": title,
-                    "artist": src,
-                    "source": "Safari",
-                    "volume": vol,
-                    "muted": muted,
-                }
+def _osascript_raw(script, timeout=3):
+    try:
+        res = subprocess.run(["osascript", "-e", script], capture_output=True, text=True, timeout=timeout)
+        return res.returncode, res.stdout.strip(), res.stderr.strip()
+    except Exception as e:
+        return 1, "", str(e)
 
-    return base
+
+def media_control(key, media=None):
+    """Tenta controlar o player ativo. Devolve True se foi enviado, False para usar fallback."""
+    media = media if media is not None else TELEMETRY.get_media()
+    target = media.get("target")
+    if not target:
+        return False
+    app = target.get("app")
+    if app in ("Google Chrome", "Safari") and media.get("js_disabled"):
+        return False
+    script = _media_action_script(target, key)
+    if not script:
+        return False
+    rc, out, _err = _osascript_raw(script)
+    if rc != 0:
+        return False
+    return app in ("Spotify", "Music") or out == "ok"
 
 
 class TelemetryCache:
@@ -360,15 +799,7 @@ class TelemetryCache:
             "hostname": socket.gethostname(),
             "updated_at": int(time.time()),
         }
-        self._media = {
-            "active": False,
-            "playing": False,
-            "title": "Nada em reprodução",
-            "artist": "Toque Play para iniciar",
-            "source": "",
-            "volume": None,
-            "muted": False,
-        }
+        self._media = _empty_media(None, False)
         self._weather = None
         self._weather_ts = 0
 
@@ -433,6 +864,18 @@ class TelemetryCache:
     def get_media(self):
         with self._lock:
             return dict(self._media)
+
+    def refresh_media(self, delay=0.0):
+        """Relê o estado de média já (usado após ações) e atualiza a cache."""
+        if delay:
+            time.sleep(delay)
+        media = read_now_playing()
+        with self._lock:
+            self._media = media
+        return media
+
+    def refresh_media_async(self, delay=0.3):
+        threading.Thread(target=self.refresh_media, args=(delay,), daemon=True).start()
 
     def get_weather(self):
         now = time.time()
@@ -591,17 +1034,30 @@ def _run_single_target(spec):
 
     if kind == "media_key":
         key = spec.get("key", "play_pause")
-        app_cmd = {"play_pause": "playpause", "next": "next track", "prev": "previous track"}.get(key, "playpause")
+        app_cmd = _MEDIA_APP_CMD.get(key, "playpause")
         label_map = {"play_pause": "Play / Pause", "next": "Próxima faixa", "prev": "Faixa anterior"}
-        if _is_running("Spotify"):
+        label = label_map.get(key, "Mídia")
+        media = TELEMETRY.get_media()
+        target = media.get("target")
+        if target:
+            sent = media_control(key, media)
+            if sent:
+                TELEMETRY.refresh_media_async()
+                return True, label
+            if target.get("site") == "Twitch" and key != "play_pause":
+                return False, "Não suportado neste site"
+        elif _is_running("Spotify"):
             _run_osascript(f'tell application "Spotify" to {app_cmd}')
-            return True, label_map.get(key, "Mídia")
-        if _is_running("Music"):
+            TELEMETRY.refresh_media_async()
+            return True, label
+        elif _is_running("Music"):
             _run_osascript(f'tell application "Music" to {app_cmd}')
-            return True, label_map.get(key, "Mídia")
+            TELEMETRY.refresh_media_async()
+            return True, label
         if ensure_media_binary():
             res = subprocess.run([MEDIA_BIN, key], capture_output=True, text=True, timeout=3)
-            return res.returncode == 0, label_map.get(key, "Mídia")
+            TELEMETRY.refresh_media_async()
+            return res.returncode == 0, label
         return False, "Player não disponível"
 
     return False, f"Tipo desconhecido: {kind}"
@@ -622,6 +1078,27 @@ def execute_action(action_id):
         return False, f"Nenhum alvo disponível para {item.get('label', action_id)}"
 
     return _run_single_target(item)
+
+
+_POMO_LABELS = {"focus": "Foco", "short": "Pausa curta", "long": "Pausa longa"}
+_POMO_SOUND = "/System/Library/Sounds/Glass.aiff"
+
+
+def pomodoro_alert(phase, next_phase):
+    """Toca um som e mostra uma notificação no Mac quando uma fase do Pomodoro termina."""
+    ended = _POMO_LABELS.get(phase, phase or "Fase")
+    nxt = _POMO_LABELS.get(next_phase, next_phase or "")
+    body = f"{ended} terminado." + (f" A seguir: {nxt}." if nxt else "")
+    safe_body = body.replace("\\", "").replace('"', "'")
+
+    def run():
+        try:
+            subprocess.run(["afplay", _POMO_SOUND], capture_output=True, timeout=5)
+        except Exception:
+            pass
+        _run_osascript(f'display notification "{safe_body}" with title "Pomodoro"', timeout=3)
+
+    threading.Thread(target=run, daemon=True).start()
 
 
 TELEMETRY = TelemetryCache()
@@ -668,6 +1145,19 @@ class DeckHandler(BaseHTTPRequestHandler):
             self._send_json(TELEMETRY.get_metrics())
         elif path == "/api/media":
             self._send_json(TELEMETRY.get_media())
+        elif path == "/api/artwork":
+            qs = urllib.parse.parse_qs(urllib.parse.urlparse(self.path).query)
+            art = load_artwork((qs.get("k") or [""])[0])
+            if not art:
+                self.send_error(HTTPStatus.NOT_FOUND, "Artwork not found")
+            else:
+                body, ctype = art
+                self.send_response(HTTPStatus.OK)
+                self.send_header("Content-Type", ctype)
+                self.send_header("Cache-Control", "public, max-age=3600")
+                self.send_header("Content-Length", str(len(body)))
+                self.end_headers()
+                self.wfile.write(body)
         elif path == "/api/weather":
             self._send_json(TELEMETRY.get_weather())
         else:
@@ -675,7 +1165,7 @@ class DeckHandler(BaseHTTPRequestHandler):
 
     def do_POST(self):
         path = self.path.split("?")[0]
-        if path != "/api/action":
+        if path not in ("/api/action", "/api/pomodoro_alert"):
             self.send_error(HTTPStatus.NOT_FOUND, "Not found")
             return
         length = int(self.headers.get("Content-Length", "0"))
@@ -684,6 +1174,11 @@ class DeckHandler(BaseHTTPRequestHandler):
             data = json.loads(raw.decode("utf-8"))
         except Exception:
             self._send_json({"ok": False, "message": "JSON inválido"}, status=HTTPStatus.BAD_REQUEST)
+            return
+
+        if path == "/api/pomodoro_alert":
+            pomodoro_alert(data.get("phase", ""), data.get("next", ""))
+            self._send_json({"ok": True})
             return
 
         action_id = data.get("id", "")

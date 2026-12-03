@@ -39,14 +39,14 @@
       vertical-align: middle;
     }
     .top-left {
-      width: 43%;
+      width: 50%;
     }
     .top-center {
-      width: 35%;
+      width: 30%;
       text-align: center;
     }
     .top-right {
-      width: 22%;
+      width: 20%;
       text-align: right;
     }
 
@@ -84,6 +84,29 @@
       margin-right: 4px;
       vertical-align: middle;
       text-align: left;
+    }
+    .m-chip-wx {
+      cursor: pointer;
+      padding: 3px 8px 3px 5px;
+    }
+    .m-chip-wx-icon {
+      display: inline-block;
+      width: 26px;
+      height: 26px;
+      vertical-align: middle;
+      margin-right: 4px;
+    }
+    .m-chip-wx-icon svg {
+      display: block;
+    }
+    .m-chip-wx-txt {
+      display: inline-block;
+      vertical-align: middle;
+    }
+    .m-chip-sub {
+      font-size: 11px;
+      font-weight: normal;
+      color: #8ea2be;
     }
     .m-chip-lbl {
       display: block;
@@ -290,6 +313,18 @@
       background-color: #26344a;
       margin: 0 8px 0 3px;
       vertical-align: middle;
+    }
+    .mini-art {
+      float: left;
+      display: none;
+      width: 40px;
+      height: 40px;
+      margin-right: 8px;
+      border-radius: 8px;
+      background-color: #0b111b;
+    }
+    .mini-text {
+      overflow: hidden;
     }
     .mini-track {
       font-size: 13px;
@@ -536,22 +571,65 @@
       background-color: #131b29;
       border: 2px solid #223047;
       border-radius: 16px;
-      padding: 24px 28px;
-      text-align: center;
+      padding: 0 14px;
       display: table;
+      table-layout: fixed;
       width: 100%;
+      -webkit-box-sizing: border-box;
+      box-sizing: border-box;
     }
-    .media-inner {
+    .media-art-cell {
       display: table-cell;
       vertical-align: middle;
-      width: 100%;
+      text-align: center;
+      width: 46%;
+    }
+    .media-info-cell {
+      display: table-cell;
+      vertical-align: middle;
+      text-align: left;
+      padding-left: 18px;
+    }
+    .media-art {
+      position: relative;
+      display: inline-block;
+      width: 200px;
+      height: 200px;
+      overflow: hidden;
+      border-radius: 14px;
+      background-color: #0b111b;
+      border: 1px solid #1f2c42;
+      -webkit-box-shadow: 0 6px 18px rgba(0, 0, 0, 0.55);
+      box-shadow: 0 6px 18px rgba(0, 0, 0, 0.55);
+      vertical-align: middle;
+    }
+    .media-art img {
+      position: absolute;
+      left: 0;
+      top: 0;
+      display: none;
+      border-radius: 14px;
+    }
+    .media-art-ph {
+      position: absolute;
+      left: 50%;
+      top: 50%;
+      width: 80px;
+      height: 80px;
+      margin: -40px 0 0 -40px;
+      color: #3a4c6b;
+    }
+    .media-art-ph svg {
+      display: block;
+      width: 80px;
+      height: 80px;
     }
     .media-source {
       display: inline-block;
       background-color: #1c283d;
       border: 1px solid #2f4263;
       border-radius: 20px;
-      padding: 6px 16px;
+      padding: 5px 14px;
       font-size: 12px;
       font-weight: bold;
       letter-spacing: 1px;
@@ -559,31 +637,65 @@
       color: #93c5fd;
     }
     .media-title {
-      font-size: 34px;
+      font-size: 30px;
+      line-height: 36px;
+      max-height: 72px;
       font-weight: bold;
       color: #ffffff;
-      margin: 18px auto 8px auto;
-      max-width: 90%;
-      white-space: nowrap;
+      margin: 12px 0 4px 0;
       overflow: hidden;
-      text-overflow: ellipsis;
+      word-wrap: break-word;
     }
     .media-artist {
-      font-size: 20px;
+      font-size: 18px;
+      line-height: 24px;
+      height: 24px;
       color: #9fb2cc;
-      margin-bottom: 26px;
+      margin-bottom: 12px;
       white-space: nowrap;
       overflow: hidden;
       text-overflow: ellipsis;
     }
+    .media-prog {
+      margin-bottom: 14px;
+    }
+    .media-bar {
+      height: 6px;
+      background-color: #243249;
+      border-radius: 3px;
+      overflow: hidden;
+    }
+    .media-bar-fill {
+      height: 6px;
+      width: 0;
+      background-color: #3b82f6;
+      border-radius: 3px;
+    }
+    .media-times {
+      margin-top: 4px;
+      font-size: 12px;
+      color: #8ea2be;
+      height: 16px;
+    }
+    .media-t-r {
+      float: right;
+    }
+    .media-hint {
+      display: none;
+      margin-top: 10px;
+      font-size: 13px;
+      line-height: 17px;
+      color: #fbbf24;
+    }
     .media-controls {
-      margin-bottom: 20px;
+      margin-bottom: 10px;
+      white-space: nowrap;
     }
     .m-big-btn {
       display: inline-block;
-      width: 88px;
-      height: 70px;
-      margin: 0 10px;
+      width: 80px;
+      height: 64px;
+      margin: 0 12px 0 0;
       background-color: #1b2538;
       border: 1px solid #2f4160;
       border-radius: 16px;
@@ -598,8 +710,8 @@
       height: 32px;
     }
     .m-big-btn.primary {
-      width: 106px;
-      height: 78px;
+      width: 96px;
+      height: 70px;
       background-color: #2563eb;
       border-color: #3b82f6;
     }
@@ -611,13 +723,14 @@
       background-color: #2b3c59;
     }
     .media-vol-row {
-      margin-top: 8px;
+      margin-top: 4px;
+      white-space: nowrap;
     }
     .vol-pill {
       display: inline-block;
       font-size: 14px;
       color: #b5c6dc;
-      margin: 0 12px;
+      margin: 0 0 0 6px;
       vertical-align: middle;
     }
 
@@ -741,26 +854,29 @@
       text-overflow: ellipsis;
     }
 
-    /* Modo Relógio gigante */
+    /* Modo Relógio + Pomodoro */
     .standby-box {
       background-color: #111723;
       border: 2px solid #202d42;
       border-radius: 16px;
-      padding: 20px;
-      text-align: center;
+      padding: 0;
       display: table;
+      table-layout: fixed;
       width: 100%;
     }
-    .standby-inner {
+    .clk-cell {
       display: table-cell;
       vertical-align: middle;
-      width: 100%;
+      text-align: center;
+      padding: 12px;
     }
+    .clk-left { width: 52%; }
+    .clk-right { width: 48%; }
     .standby-time {
       font-size: 124px;
       font-weight: bold;
       color: #ffffff;
-      letter-spacing: 4px;
+      letter-spacing: 2px;
       line-height: 1.0;
     }
     .standby-date {
@@ -769,17 +885,153 @@
       margin-top: 12px;
     }
     .standby-stats {
-      margin-top: 28px;
-      font-size: 21px;
+      margin-top: 26px;
+      font-size: 24px;
       color: #d1deef;
     }
-    .standby-stats span {
+    .clk-wx {
       display: inline-block;
       background-color: #192233;
       border: 1px solid #2c3c57;
+      border-radius: 14px;
+      padding: 8px 18px 8px 10px;
+      white-space: nowrap;
+    }
+    .clk-wx-ic, .clk-wx-t, .clk-wx-s {
+      display: inline-block;
+      vertical-align: middle;
+    }
+    .clk-wx-ic svg { display: block; }
+    .clk-wx-t { font-size: 30px; font-weight: bold; color: #ffffff; margin: 0 14px 0 6px; }
+    .clk-wx-s { font-size: 16px; color: #93a8c4; text-align: left; line-height: 1.3; }
+    .clk-wx-s b { color: #d1deef; }
+
+    .pm-card {
+      position: relative;
+      background-color: #131b29;
+      border: 2px solid #22304a;
+      border-radius: 16px;
+      padding: 12px;
+      text-align: center;
+      overflow: hidden;
+    }
+    .pm-flash-ov {
+      position: absolute;
+      left: 0; top: 0; right: 0; bottom: 0;
+      opacity: 0;
+      pointer-events: none;
+    }
+    .pm-flash .pm-flash-ov {
+      -webkit-animation: pmflash 1s ease-in-out 6;
+      animation: pmflash 1s ease-in-out 6;
+    }
+    @-webkit-keyframes pmflash {
+      0% { opacity: 0; }
+      50% { opacity: 0.38; }
+      100% { opacity: 0; }
+    }
+    @keyframes pmflash {
+      0% { opacity: 0; }
+      50% { opacity: 0.38; }
+      100% { opacity: 0; }
+    }
+    .pm-head {
+      display: table;
+      table-layout: fixed;
+      width: 100%;
+      height: 54px;
+      margin-bottom: 8px;
+    }
+    .pm-head-c { display: table-cell; vertical-align: middle; padding: 0 3px; }
+    .pm-head-c.pm-gearc { width: 62px; padding-right: 0; }
+    .pm-mode, .pm-gear, .pm-ctl, .pm-step, .pm-done, .pm-tog {
+      display: block;
+      width: 100%;
+      margin: 0;
+      padding: 0;
+      font-family: inherit;
+      color: #c3d1e6;
+      background-color: #1a2436;
+      border: 2px solid #2b3b54;
+      border-radius: 12px;
+      cursor: pointer;
+      text-align: center;
+      -webkit-appearance: none;
+    }
+    .pm-mode { height: 54px; font-size: 17px; font-weight: bold; }
+    .pm-gear { height: 54px; }
+    .pm-gear svg, .pm-ctl svg { display: inline-block; vertical-align: middle; width: 24px; height: 24px; }
+    .pm-mode:active, .pm-gear:active, .pm-ctl:active, .pm-step:active, .pm-done:active, .pm-tog:active { background-color: #2a3b58; }
+    .pm-ring { position: relative; margin: 0 auto; }
+    .pm-ring svg { position: absolute; left: 0; top: 0; }
+    .pm-ring-in {
+      position: absolute;
+      left: 0; right: 0;
+      text-align: center;
+    }
+    .pm-digits { font-weight: bold; color: #ffffff; line-height: 1.0; letter-spacing: 1px; }
+    .pm-label { color: #93a8c4; margin-top: 6px; text-transform: uppercase; letter-spacing: 1px; }
+    .pm-ctls {
+      display: table;
+      table-layout: fixed;
+      width: 100%;
+      margin-top: 10px;
+    }
+    .pm-ctl-c { display: table-cell; padding: 0 3px; }
+    .pm-ctl { height: 60px; font-size: 16px; font-weight: bold; }
+    .pm-ctl-c.pm-prim { width: 38%; }
+    .pm-ctl .pm-ctl-t { display: inline-block; vertical-align: middle; margin-left: 6px; }
+    .pm-sess { margin-top: 10px; height: 30px; line-height: 30px; font-size: 15px; color: #93a8c4; white-space: nowrap; }
+    .pm-dot {
+      display: inline-block;
+      width: 14px; height: 14px;
+      border-radius: 7px;
+      border: 2px solid #3a4c6a;
+      margin: 0 3px;
+      vertical-align: middle;
+    }
+    .pm-sess-t { display: inline-block; vertical-align: middle; margin-left: 8px; }
+    .pm-set-row {
+      display: table;
+      table-layout: fixed;
+      width: 100%;
+      height: 50px;
+      margin-bottom: 4px;
+    }
+    .pm-set-l, .pm-set-b, .pm-set-v { display: table-cell; vertical-align: middle; }
+    .pm-set-l { text-align: left; font-size: 17px; color: #d1deef; padding-left: 4px; }
+    .pm-set-b { width: 60px; }
+    .pm-set-v { width: 96px; font-size: 20px; font-weight: bold; color: #ffffff; text-align: center; }
+    .pm-step { height: 46px; font-size: 26px; font-weight: bold; line-height: 40px; }
+    .pm-tog { height: 54px; margin-top: 6px; font-size: 15px; text-align: left; padding: 0 12px; }
+    .pm-tog-sw {
+      display: inline-block;
+      vertical-align: middle;
+      width: 44px; height: 24px;
+      border-radius: 12px;
+      background-color: #3a4c6a;
+      margin-right: 12px;
+      position: relative;
+    }
+    .pm-tog-sw i {
+      position: absolute;
+      top: 2px; left: 2px;
+      width: 20px; height: 20px;
       border-radius: 10px;
-      padding: 12px 20px;
-      margin: 6px;
+      background-color: #ffffff;
+    }
+    .pm-tog.on .pm-tog-sw { background-color: #10b981; }
+    .pm-tog.on .pm-tog-sw i { left: 22px; }
+    .pm-tog-t { display: inline-block; vertical-align: middle; }
+    .pm-done { height: 54px; margin-top: 8px; font-size: 18px; font-weight: bold; background-color: #2563eb; border-color: #3b82f6; color: #ffffff; }
+    #tabClock { position: relative; }
+    .pm-badge {
+      display: none;
+      position: absolute;
+      right: 3px; top: 3px;
+      width: 11px; height: 11px;
+      border-radius: 6px;
+      border: 2px solid #131a26;
     }
 
     @media (max-width: 780px) {
@@ -795,7 +1047,10 @@
       .con-head-l { margin-right: 150px; }
       .forecast-cell { width: 25%; }
       .f-extra { display: none; }
-      .standby-time { font-size: 68px; }
+      #viewClock { overflow-y: auto; -webkit-overflow-scrolling: touch; }
+      .standby-box { display: block; height: auto !important; }
+      .clk-cell { display: block; width: 100%; }
+      .standby-stats { margin-top: 12px; }
     }
   </style>
 </head>
@@ -808,6 +1063,13 @@
         <div class="date-small" id="topDate">---</div>
       </div>
       <div class="metrics-inline">
+        <div class="m-chip m-chip-wx" onclick="selectTab('weather', true)">
+          <span class="m-chip-wx-icon" id="pillWxIcon"></span>
+          <span class="m-chip-wx-txt">
+            <span class="m-chip-lbl">HOJE</span>
+            <span class="m-chip-val" id="pillWx">--°</span>
+          </span>
+        </div>
         <div class="m-chip">
           <span class="m-chip-lbl">TEMP</span>
           <span class="m-chip-val" id="pillTemp">--°C</span>
@@ -859,6 +1121,7 @@
           <circle cx="12" cy="12" r="9"></circle>
           <polyline points="12 7 12 12 15 14"></polyline>
         </svg>
+        <span class="pm-badge" id="tabClockDot"></span>
       </button>
     </div>
 
@@ -948,8 +1211,11 @@
         </div>
 
         <div class="footer-media-cell" onclick="openMediaFromFooter()" style="cursor:pointer;">
-          <div class="mini-track" id="footerTrack">Nada em reprodução</div>
-          <div class="mini-artist" id="footerArtist">Toque para abrir o player</div>
+          <img class="mini-art" id="footerArt" alt="">
+          <div class="mini-text">
+            <div class="mini-track" id="footerTrack">Nada em reprodução</div>
+            <div class="mini-artist" id="footerArtist">Toque para abrir o player</div>
+          </div>
         </div>
 
         <div class="status-msg" id="statusMsg">Pronto · Mac</div>
@@ -1005,10 +1271,21 @@
     <!-- ABA 3: PLAYER DE MÍDIA -->
     <div class="view" id="viewMedia">
       <div class="media-box" id="mediaBox">
-        <div class="media-inner">
+        <div class="media-art-cell" id="mediaArtCell">
+          <div class="media-art" id="mediaArtBox">
+            <div class="media-art-ph" id="mediaArtPh"></div>
+            <img id="mediaArt" alt="">
+          </div>
+        </div>
+        <div class="media-info-cell">
           <div class="media-source" id="mediaSource">MÍDIA DO MAC</div>
           <div class="media-title" id="mediaTitle">Nada em reprodução</div>
           <div class="media-artist" id="mediaArtist">Abra Spotify, Apple Music ou YouTube no Chrome</div>
+
+          <div class="media-prog" id="mediaProg" style="visibility:hidden;">
+            <div class="media-bar"><div class="media-bar-fill" id="mediaBarFill"></div></div>
+            <div class="media-times"><span class="media-t-r" id="mediaTTotal">0:00</span><span id="mediaTElapsed">0:00</span></div>
+          </div>
 
           <div class="media-controls">
             <button class="m-big-btn" data-base-class="m-big-btn" title="Anterior" onclick="triggerAction('media_prev', this)">
@@ -1053,6 +1330,7 @@
             </button>
             <span class="vol-pill" id="mediaVolLabel">Volume: --%</span>
           </div>
+          <div class="media-hint" id="mediaHint">Para ver estado e controlar o Chrome: Ver › Programador › Permitir JavaScript de Apple Events</div>
         </div>
       </div>
     </div>
@@ -1078,14 +1356,41 @@
     <!-- ABA 5: RELÓGIO ECHO SHOW -->
     <div class="view" id="viewClock">
       <div class="standby-box" id="standbyBox">
-        <div class="standby-inner">
+        <div class="clk-cell clk-left" id="clkLeft">
           <div class="standby-time" id="bigClock">--:--</div>
           <div class="standby-date" id="bigDate">---</div>
           <div class="standby-stats">
-            <span id="standbyWeather">Linda-a-Velha: --°C</span>
-            <span id="standbyCpu">CPU: --%</span>
-            <span id="standbyTemp">Temp: --°C</span>
-            <span id="standbyRam">RAM: --%</span>
+            <span class="clk-wx" id="standbyWeather">Linda-a-Velha: --°C</span>
+          </div>
+        </div>
+        <div class="clk-cell clk-right">
+          <div class="pm-card" id="pmCard">
+            <div class="pm-flash-ov" id="pmFlashOv"></div>
+            <div class="pm-head">
+              <div class="pm-head-c"><button class="pm-mode" id="pmModeFocus" onclick="pomoSetMode('focus')">Foco</button></div>
+              <div class="pm-head-c"><button class="pm-mode" id="pmModeShort" onclick="pomoSetMode('short')">Pausa curta</button></div>
+              <div class="pm-head-c"><button class="pm-mode" id="pmModeLong" onclick="pomoSetMode('long')">Pausa longa</button></div>
+              <div class="pm-head-c pm-gearc"><button class="pm-gear" id="pmGear" onclick="pomoToggleSettings()"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"></circle><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"></path></svg></button></div>
+            </div>
+            <div id="pmMain">
+              <div class="pm-ring" id="pmRing">
+                <svg id="pmSvg" viewBox="0 0 100 100" width="240" height="240">
+                  <circle cx="50" cy="50" r="44" fill="none" stroke="#1f2b40" stroke-width="6"></circle>
+                  <circle id="pmArc" cx="50" cy="50" r="44" fill="none" stroke="#ef4444" stroke-width="6" stroke-linecap="round" stroke-dasharray="276.46 276.46" stroke-dashoffset="0" transform="rotate(-90 50 50)"></circle>
+                </svg>
+                <div class="pm-ring-in" id="pmRingIn">
+                  <div class="pm-digits" id="pmDigits">25:00</div>
+                  <div class="pm-label" id="pmLabel">Foco</div>
+                </div>
+              </div>
+              <div class="pm-ctls">
+                <div class="pm-ctl-c pm-prim"><button class="pm-ctl" id="pmBtnStart" onclick="pomoToggle()"></button></div>
+                <div class="pm-ctl-c"><button class="pm-ctl" onclick="pomoReset()"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="1 4 1 10 7 10"></polyline><path d="M3.51 15a9 9 0 1 0 2.13-9.36L1 10"></path></svg><span class="pm-ctl-t">Reiniciar</span></button></div>
+                <div class="pm-ctl-c"><button class="pm-ctl" onclick="pomoSkip()"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="5 4 15 12 5 20 5 4"></polygon><line x1="19" y1="5" x2="19" y2="19"></line></svg><span class="pm-ctl-t">Saltar</span></button></div>
+              </div>
+              <div class="pm-sess"><span id="pmDots"></span><span class="pm-sess-t" id="pmSessTxt">Sessão 1 de 4</span><span class="pm-sess-t" id="pmToday">· Hoje: 0 sessões</span></div>
+            </div>
+            <div id="pmSettings" style="display:none;"></div>
           </div>
         </div>
       </div>
@@ -1189,6 +1494,7 @@
       var mediaBox = document.getElementById("mediaBox");
       if (mediaBox) {
         mediaBox.style.height = (innerH - 2) + "px";
+        fitMedia(innerH - 2, winW - 20 - 4 - 28);
       }
 
       // 4. Clima
@@ -1221,8 +1527,48 @@
       // 5. Relógio
       var standby = document.getElementById("standbyBox");
       if (standby) {
-        standby.style.height = (innerH - 2) + "px";
+        var boxH = innerH - 2;
+        standby.style.height = boxH + "px";
+        fitClock(boxH, winW, narrow);
       }
+    }
+
+
+    // ---------- Relógio: layout ----------
+    var pmRingSize = 240;
+
+    function fitClock(boxH, winW, narrow) {
+      var boxW = winW - 20 - 4;
+      var clk = document.getElementById("bigClock");
+      var card = document.getElementById("pmCard");
+      var ring = document.getElementById("pmRing");
+      var leftW = narrow ? boxW : Math.floor(boxW * 0.52);
+      var fs = Math.max(48, Math.min(narrow ? 76 : 130, Math.floor((leftW - 40) / 2.75)));
+      clk.style.fontSize = fs + "px";
+      var cardH;
+      if (narrow) {
+        cardH = 470;
+      } else {
+        cardH = boxH - 24;
+      }
+      card.style.height = cardH + "px";
+      var cardW = (narrow ? boxW : Math.floor(boxW * 0.48)) - 24;
+      // cabeçalho 62 + controlos 70 + sessões 40 + padding 24 + folga
+      var rs = cardH - 24 - 62 - 70 - 40 - 6;
+      rs = Math.min(rs, cardW - 16, 260);
+      rs = Math.max(120, rs);
+      pmRingSize = rs;
+      ring.style.width = rs + "px";
+      ring.style.height = rs + "px";
+      var sv = document.getElementById("pmSvg");
+      sv.setAttribute("width", rs);
+      sv.setAttribute("height", rs);
+      var inner = document.getElementById("pmRingIn");
+      var dg = Math.round(rs * 0.25);
+      var lb = Math.max(11, Math.round(rs * 0.065));
+      document.getElementById("pmDigits").style.fontSize = dg + "px";
+      document.getElementById("pmLabel").style.fontSize = lb + "px";
+      inner.style.top = Math.round((rs - dg - lb - 8) / 2) + "px";
     }
 
     function updateClocks() {
@@ -1612,27 +1958,153 @@
         pushHist(histRam, ram.pct);
         renderCharts();
 
-        document.getElementById("standbyCpu").innerHTML = "CPU: " + cpu + "%";
-        document.getElementById("standbyTemp").innerHTML = "Temp: " + tempTxt;
-        document.getElementById("standbyRam").innerHTML = "RAM: " + ram.pct + "%";
       });
+    }
+
+    var mediaKind = "music";
+    var mediaArtKey = null;
+    var mediaPos = { pos: null, dur: null, playing: false, ts: 0 };
+    var mediaBoxH = 0;
+    var mediaBoxW = 0;
+    var MEDIA_NOTE_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18V5l12-2v13"></path><circle cx="6" cy="18" r="3"></circle><circle cx="18" cy="16" r="3"></circle></svg>';
+    var MEDIA_VIDEO_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"></circle><polygon points="10 8 16 12 10 16 10 8"></polygon></svg>';
+
+    function setText(id, txt) {
+      var el = document.getElementById(id);
+      if (!el) return;
+      if (el.textContent !== undefined) {
+        el.textContent = txt;
+      } else {
+        el.innerText = txt;
+      }
+    }
+
+    function fmtTime(sec) {
+      if (sec === null || sec === undefined || isNaN(sec) || sec < 0) sec = 0;
+      sec = Math.floor(sec);
+      var h = Math.floor(sec / 3600);
+      var m = Math.floor((sec % 3600) / 60);
+      var s = sec % 60;
+      if (h > 0) return h + ":" + pad2(m) + ":" + pad2(s);
+      return m + ":" + pad2(s);
+    }
+
+    function fitMedia(boxH, boxW) {
+      if (boxH) mediaBoxH = boxH;
+      if (boxW) mediaBoxW = boxW;
+      if (!mediaBoxH || !mediaBoxW) return;
+      var availH = Math.max(80, mediaBoxH - 20);
+      var w, h;
+      if (mediaKind === "video") {
+        w = Math.round(mediaBoxW * 0.52);
+        h = Math.round(w * 9 / 16);
+        if (h > availH) {
+          h = availH;
+          w = Math.round(h * 16 / 9);
+        }
+      } else {
+        w = Math.min(availH, Math.round(mediaBoxW * 0.46));
+        h = w;
+      }
+      var cell = document.getElementById("mediaArtCell");
+      cell.style.width = Math.min(Math.round(mediaBoxW * 0.56), w + 4) + "px";
+      var box = document.getElementById("mediaArtBox");
+      box.style.width = w + "px";
+      box.style.height = h + "px";
+      var img = document.getElementById("mediaArt");
+      img.style.width = w + "px";
+      img.style.height = h + "px";
+      img.width = w;
+      img.height = h;
+    }
+
+    function setMediaArt(key, url) {
+      var ph = document.getElementById("mediaArtPh");
+      var img = document.getElementById("mediaArt");
+      var fimg = document.getElementById("footerArt");
+      ph.innerHTML = (mediaKind === "video") ? MEDIA_VIDEO_SVG : MEDIA_NOTE_SVG;
+      if (key === mediaArtKey) return;
+      mediaArtKey = key;
+      if (!url) {
+        img.style.display = "none";
+        fimg.style.display = "none";
+        img.removeAttribute("src");
+        fimg.removeAttribute("src");
+        return;
+      }
+      img.style.display = "none";
+      fimg.style.display = "none";
+      img.onload = function() { img.style.display = "block"; };
+      img.onerror = function() { img.style.display = "none"; };
+      fimg.onload = function() { fimg.style.display = "block"; };
+      fimg.onerror = function() { fimg.style.display = "none"; };
+      img.src = url;
+      fimg.src = url;
+    }
+
+    function renderMediaProgress() {
+      var prog = document.getElementById("mediaProg");
+      var p = mediaPos;
+      if (p.pos === null || p.dur === null || !(p.dur > 0)) {
+        prog.style.visibility = "hidden";
+        return;
+      }
+      var cur = p.pos;
+      if (p.playing) {
+        cur = p.pos + (new Date().getTime() - p.ts) / 1000;
+      }
+      if (cur > p.dur) cur = p.dur;
+      if (cur < 0) cur = 0;
+      prog.style.visibility = "visible";
+      document.getElementById("mediaBarFill").style.width = (100 * cur / p.dur).toFixed(1) + "%";
+      setText("mediaTElapsed", fmtTime(cur));
+      setText("mediaTTotal", fmtTime(p.dur));
+    }
+
+    function mediaSourceLabel(md) {
+      if (md.source === "Chrome" || md.source === "Safari") {
+        return (md.site ? md.site + " · " : "") + md.source;
+      }
+      return md.source || "MÍDIA DO MAC";
     }
 
     function refreshMedia() {
       xhrGet("/api/media", function(err, md) {
         if (err || !md) return;
+        var active = !!md.active;
         var title = md.title || "Nada em reprodução";
-        var artist = md.artist || "";
-        var src = md.source ? md.source : "MÍDIA DO MAC";
+        var sub = "";
+        if (active) {
+          sub = md.artist || "";
+          if (md.album) sub = sub ? (sub + " · " + md.album) : md.album;
+        }
 
-        document.getElementById("footerTrack").innerHTML = title;
-        document.getElementById("footerArtist").innerHTML = artist || "Toque para abrir o player";
+        var kind = (md.kind === "video") ? "video" : "music";
+        var kindChanged = (kind !== mediaKind);
+        mediaKind = kind;
 
-        document.getElementById("mediaSource").innerHTML = src;
-        document.getElementById("mediaTitle").innerHTML = title;
-        document.getElementById("mediaArtist").innerHTML = artist;
+        setText("footerTrack", title);
+        setText("footerArtist", active ? (sub || mediaSourceLabel(md)) : "Toque para abrir o player");
 
-        var playSvg = md.playing ? SVG_PAUSE : SVG_PLAY;
+        setText("mediaSource", mediaSourceLabel(md));
+        setText("mediaTitle", title);
+        setText("mediaArtist", active ? sub : "Abra Spotify, Apple Music ou YouTube no Chrome");
+
+        if (kindChanged) {
+          mediaArtKey = "__reset__";
+          fitMedia();
+        }
+        setMediaArt(md.artwork || "", md.artwork || "");
+
+        mediaPos.pos = (md.position_s === undefined) ? null : md.position_s;
+        mediaPos.dur = (md.duration_s === undefined) ? null : md.duration_s;
+        mediaPos.playing = (md.playing === true);
+        mediaPos.ts = new Date().getTime();
+        renderMediaProgress();
+
+        document.getElementById("mediaHint").style.display = md.js_disabled ? "block" : "none";
+
+        var playSvg = (md.playing === true) ? SVG_PAUSE : SVG_PLAY;
         document.getElementById("btnFooterPlay").innerHTML = playSvg;
         document.getElementById("btnBigPlay").innerHTML = playSvg;
 
@@ -1642,7 +2114,7 @@
         } else if (md.volume !== null && md.volume !== undefined) {
           volTxt = "Volume: " + md.volume + "%";
         }
-        document.getElementById("mediaVolLabel").innerHTML = volTxt;
+        setText("mediaVolLabel", volTxt);
       });
     }
 
@@ -1721,7 +2193,15 @@
         var c = w.current;
         var days = w.daily || [];
         var today = days.length ? days[0] : null;
-        document.getElementById("standbyWeather").innerHTML = "Linda-a-Velha: " + c.icon + " " + c.temp_c + "°C";
+        document.getElementById("standbyWeather").innerHTML =
+          '<span class="clk-wx-ic">' + wxSvg(c.code, 34) + '</span>' +
+          '<span class="clk-wx-t">' + Math.round(c.temp_c) + '°C</span>' +
+          '<span class="clk-wx-s">Linda-a-Velha' +
+          (today ? '<br>mín <b>' + Math.round(today.min_c) + '°</b> · máx <b>' + Math.round(today.max_c) + '°</b>' : '') +
+          '</span>';
+        document.getElementById("pillWxIcon").innerHTML = wxSvg(c.code, 26);
+        document.getElementById("pillWx").innerHTML = Math.round(c.temp_c) + "°" +
+          (today ? '<span class="m-chip-sub"> ' + Math.round(today.min_c) + "/" + Math.round(today.max_c) + "°</span>" : "");
 
         document.getElementById("wCity").innerHTML = w.location + " · Portugal";
         document.getElementById("wIcon").innerHTML = wxSvg(c.code, heroIconSize);
@@ -1762,6 +2242,306 @@
       });
     }
 
+
+    // ---------- Pomodoro ----------
+    var PM_KEY = "macdeck.pomodoro";
+    var PM_COLORS = { focus: "#ef4444", "short": "#10b981", "long": "#3b82f6" };
+    var PM_NAMES = { focus: "Foco", "short": "Pausa curta", "long": "Pausa longa" };
+    var PM_LIMITS = {
+      focus: { min: 5, max: 90, step: 5, lbl: "Foco", unit: " min" },
+      "short": { min: 1, max: 30, step: 1, lbl: "Pausa curta", unit: " min" },
+      "long": { min: 5, max: 60, step: 5, lbl: "Pausa longa", unit: " min" },
+      every: { min: 2, max: 8, step: 1, lbl: "Pausa longa a cada", unit: " sessões" }
+    };
+    var pmCfg = { focus: 25, "short": 5, "long": 15, every: 4, auto: false };
+    var pmSt = { mode: "focus", running: false, endAt: 0, remainingMs: 0, fresh: true, cycleDone: 0, todayCount: 0, todayDate: "" };
+    var pmShowSettings = false;
+    var pmLastDigits = "";
+    var pmFlashTimer = null;
+
+    function pmToday() {
+      var d = new Date();
+      return d.getFullYear() + "-" + pad2(d.getMonth() + 1) + "-" + pad2(d.getDate());
+    }
+    function pmClamp(key, v) {
+      var l = PM_LIMITS[key];
+      v = parseInt(v, 10);
+      if (isNaN(v)) return null;
+      if (v < l.min) v = l.min;
+      if (v > l.max) v = l.max;
+      return v;
+    }
+    function pmSave() {
+      try {
+        window.localStorage.setItem(PM_KEY, JSON.stringify({ cfg: pmCfg, st: pmSt }));
+      } catch (e) {}
+    }
+    function pmLoad() {
+      try {
+        var raw = window.localStorage.getItem(PM_KEY);
+        if (!raw) return;
+        var o = JSON.parse(raw);
+        if (o && o.cfg) {
+          var keys = ["focus", "short", "long", "every"];
+          for (var i = 0; i < keys.length; i++) {
+            var v = pmClamp(keys[i], o.cfg[keys[i]]);
+            if (v !== null) pmCfg[keys[i]] = v;
+          }
+          pmCfg.auto = !!o.cfg.auto;
+        }
+        if (o && o.st) {
+          var m = o.st.mode;
+          if (m === "focus" || m === "short" || m === "long") pmSt.mode = m;
+          pmSt.running = !!o.st.running;
+          pmSt.endAt = Number(o.st.endAt) || 0;
+          pmSt.remainingMs = Number(o.st.remainingMs) || 0;
+          pmSt.fresh = !!o.st.fresh;
+          pmSt.cycleDone = Math.max(0, parseInt(o.st.cycleDone, 10) || 0);
+          pmSt.todayCount = Math.max(0, parseInt(o.st.todayCount, 10) || 0);
+          pmSt.todayDate = o.st.todayDate || "";
+          if (pmSt.running && !pmSt.endAt) { pmSt.running = false; pmSt.fresh = true; }
+        }
+      } catch (e) {}
+    }
+    function pmDur(mode) {
+      return pmCfg[mode] * 60000;
+    }
+    function pmRemaining() {
+      if (pmSt.running) return Math.max(0, pmSt.endAt - new Date().getTime());
+      if (pmSt.fresh) return pmDur(pmSt.mode);
+      return Math.max(0, pmSt.remainingMs);
+    }
+    function pmCheckDate() {
+      var t = pmToday();
+      if (pmSt.todayDate !== t) {
+        pmSt.todayDate = t;
+        pmSt.todayCount = 0;
+      }
+    }
+
+    function pmStartRun() {
+      pmSt.endAt = new Date().getTime() + pmRemaining();
+      pmSt.running = true;
+      pmSt.fresh = false;
+    }
+    function pomoToggle() {
+      if (new Date().getTime() < suppressClickUntil) return;
+      if (pmSt.running) {
+        pmSt.remainingMs = Math.max(0, pmSt.endAt - new Date().getTime());
+        pmSt.running = false;
+      } else {
+        pmStartRun();
+      }
+      pmSave();
+      pmRender(true);
+    }
+    function pomoReset() {
+      if (new Date().getTime() < suppressClickUntil) return;
+      pmSt.running = false;
+      pmSt.fresh = true;
+      pmSave();
+      pmRender(true);
+    }
+    function pomoSetMode(m) {
+      if (new Date().getTime() < suppressClickUntil) return;
+      if (m === pmSt.mode && !pmSt.running) return;
+      pmSt.mode = m;
+      pmSt.running = false;
+      pmSt.fresh = true;
+      pmSave();
+      pmRender(true);
+    }
+    function pomoSkip() {
+      if (new Date().getTime() < suppressClickUntil) return;
+      var m = pmSt.mode;
+      if (m === "focus") {
+        pmSt.mode = (pmSt.cycleDone > 0 && pmSt.cycleDone % pmCfg.every === 0) ? "long" : "short";
+      } else {
+        if (m === "long") pmSt.cycleDone = 0;
+        pmSt.mode = "focus";
+      }
+      pmSt.running = false;
+      pmSt.fresh = true;
+      pmSave();
+      pmRender(true);
+    }
+
+    // fim de fase: conta sessões, escolhe a próxima, alerta
+    function pmFinish(silent) {
+      var ended = pmSt.mode;
+      var next;
+      if (ended === "focus") {
+        pmSt.cycleDone += 1;
+        pmSt.todayCount += 1;
+        next = (pmSt.cycleDone % pmCfg.every === 0) ? "long" : "short";
+      } else {
+        if (ended === "long") pmSt.cycleDone = 0;
+        next = "focus";
+      }
+      pmSt.mode = next;
+      pmSt.running = false;
+      pmSt.fresh = true;
+      if (pmCfg.auto) pmStartRun();
+      pmSave();
+      pmRender(true);
+      if (!silent) {
+        selectTab("clock", false);
+        pmFlash(PM_COLORS[ended]);
+        try {
+          xhrPost("/api/pomodoro_alert", { phase: ended, next: next }, function() {});
+        } catch (e) {}
+      }
+    }
+    function pmFlash(color) {
+      var card = document.getElementById("pmCard");
+      var ov = document.getElementById("pmFlashOv");
+      ov.style.backgroundColor = color;
+      card.className = "pm-card";
+      var force = card.offsetWidth;
+      card.className = "pm-card pm-flash";
+      if (pmFlashTimer) clearTimeout(pmFlashTimer);
+      pmFlashTimer = setTimeout(function() {
+        card.className = "pm-card";
+      }, 6300);
+    }
+
+    function pomoToggleSettings() {
+      if (new Date().getTime() < suppressClickUntil) return;
+      pmShowSettings = !pmShowSettings;
+      pmRenderSettings();
+      pmRender(true);
+    }
+    function pomoStep(key, dir) {
+      if (new Date().getTime() < suppressClickUntil) return;
+      var l = PM_LIMITS[key];
+      var v = pmClamp(key, pmCfg[key] + dir * l.step);
+      pmCfg[key] = v;
+      pmSave();
+      pmRenderSettings();
+      pmRender(true);
+    }
+    function pomoToggleAuto() {
+      if (new Date().getTime() < suppressClickUntil) return;
+      pmCfg.auto = !pmCfg.auto;
+      pmSave();
+      pmRenderSettings();
+    }
+    function pmRenderSettings() {
+      var box = document.getElementById("pmSettings");
+      if (!pmShowSettings) {
+        box.style.display = "none";
+        document.getElementById("pmMain").style.display = "block";
+        return;
+      }
+      var keys = ["focus", "short", "long", "every"];
+      var h = "";
+      for (var i = 0; i < keys.length; i++) {
+        var k = keys[i], l = PM_LIMITS[k];
+        h += '<div class="pm-set-row">' +
+          '<div class="pm-set-l">' + l.lbl + '</div>' +
+          '<div class="pm-set-b"><button class="pm-step" onclick="pomoStep(\'' + k + '\', -1)">&minus;</button></div>' +
+          '<div class="pm-set-v">' + pmCfg[k] + l.unit + '</div>' +
+          '<div class="pm-set-b"><button class="pm-step" onclick="pomoStep(\'' + k + '\', 1)">+</button></div>' +
+          '</div>';
+      }
+      h += '<button class="pm-tog' + (pmCfg.auto ? ' on' : '') + '" onclick="pomoToggleAuto()">' +
+        '<span class="pm-tog-sw"><i></i></span><span class="pm-tog-t">Iniciar próxima fase automaticamente</span></button>';
+      h += '<button class="pm-done" onclick="pomoToggleSettings()">Concluído</button>';
+      box.innerHTML = h;
+      box.style.display = "block";
+      document.getElementById("pmMain").style.display = "none";
+    }
+
+    function pmFmt(ms) {
+      var sec = Math.ceil(ms / 1000);
+      var m = Math.floor(sec / 60);
+      return pad2(m) + ":" + pad2(sec % 60);
+    }
+    function pmRender(full) {
+      var mode = pmSt.mode;
+      var col = PM_COLORS[mode];
+      var rem = pmRemaining();
+      var total = pmDur(mode);
+      var digits = pmFmt(rem);
+      if (digits !== pmLastDigits || full) {
+        pmLastDigits = digits;
+        document.getElementById("pmDigits").innerHTML = digits;
+      }
+      var frac = total > 0 ? (rem / total) : 0;
+      if (frac < 0) frac = 0;
+      if (frac > 1) frac = 1;
+      var C = 276.46;
+      var arc = document.getElementById("pmArc");
+      arc.setAttribute("stroke-dashoffset", (C * (1 - frac)).toFixed(2));
+      if (!full) return;
+      arc.setAttribute("stroke", col);
+      document.getElementById("pmLabel").innerHTML = PM_NAMES[mode];
+
+      var ids = { focus: "pmModeFocus", "short": "pmModeShort", "long": "pmModeLong" };
+      for (var k in ids) {
+        var b = document.getElementById(ids[k]);
+        if (k === mode) {
+          b.style.backgroundColor = PM_COLORS[k];
+          b.style.borderColor = PM_COLORS[k];
+          b.style.color = "#ffffff";
+        } else {
+          b.style.backgroundColor = "";
+          b.style.borderColor = "";
+          b.style.color = "";
+        }
+      }
+      var sb = document.getElementById("pmBtnStart");
+      sb.innerHTML = (pmSt.running ? SVG_PAUSE : SVG_PLAY) +
+        '<span class="pm-ctl-t">' + (pmSt.running ? "Pausar" : "Iniciar") + '</span>';
+      sb.style.backgroundColor = col;
+      sb.style.borderColor = col;
+      sb.style.color = "#ffffff";
+
+      var ev = pmCfg.every;
+      var filled = pmSt.cycleDone % ev;
+      var n;
+      if (mode === "focus") n = filled + 1;
+      else if (mode === "long") { n = ev; filled = ev; }
+      else n = Math.max(1, filled);
+      var dots = "";
+      for (var d = 0; d < ev; d++) {
+        var on = d < filled;
+        dots += '<span class="pm-dot"' + (on ? ' style="background-color:#ef4444;border-color:#ef4444;"' : '') + '></span>';
+      }
+      document.getElementById("pmDots").innerHTML = dots;
+      document.getElementById("pmSessTxt").innerHTML = "Sessão " + n + " de " + ev;
+      document.getElementById("pmToday").innerHTML = "· Hoje: " + pmSt.todayCount + (pmSt.todayCount === 1 ? " sessão" : " sessões");
+
+      var dot = document.getElementById("tabClockDot");
+      if (pmSt.running) {
+        dot.style.display = "block";
+        dot.style.backgroundColor = col;
+      } else {
+        dot.style.display = "none";
+      }
+    }
+    function pmTick() {
+      pmCheckDate();
+      if (pmSt.running && new Date().getTime() >= pmSt.endAt) {
+        pmFinish(false);
+        return;
+      }
+      pmRender(false);
+    }
+    function pmInit() {
+      pmLoad();
+      pmCheckDate();
+      var gear = document.getElementById("pmGear");
+      if (pmSt.running && new Date().getTime() >= pmSt.endAt) {
+        // expirou enquanto a página estava fechada: só avança de fase, sem alerta se muito antigo
+        var late = new Date().getTime() - pmSt.endAt;
+        pmFinish(late > 30000);
+      }
+      pmSave();
+      pmRender(true);
+      setInterval(pmTick, 300);
+    }
+
     window.onresize = fitLayout;
     if (document.addEventListener) {
       document.addEventListener("fullscreenchange", fitLayout, false);
@@ -1770,6 +2550,7 @@
 
     updateClocks();
     fitLayout();
+    pmInit();
     setInterval(updateClocks, 1000);
 
     xhrGet("/api/config", function(err, cfg) {
@@ -1783,6 +2564,7 @@
     refreshWeather();
     setInterval(refreshMetrics, 2500);
     setInterval(refreshMedia, 3000);
+    setInterval(renderMediaProgress, 1000);
     setInterval(refreshWeather, 600000);
   </script>
 </body>

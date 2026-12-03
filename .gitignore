@@ -4,3 +4,8 @@ __pycache__/
 # compiled helpers (built by start.sh)
 temp_sensor
 media_key
+.venv/
+# build do app
+build/
+dist/
+assets/AppIcon.iconset/
