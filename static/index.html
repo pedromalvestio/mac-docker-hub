@@ -380,13 +380,21 @@
     .quick-cell {
       display: table-cell;
       vertical-align: middle;
-      width: 48%;
+      width: 19%;
       white-space: nowrap;
+    }
+    .quick-cell .q-icon-btn:last-child {
+      margin-right: 0;
+    }
+    .quick-cell-vol {
+      width: 26%;
+      padding-left: 10px;
+      border-left: 1px solid #233047;
     }
     .footer-media-cell {
       display: table-cell;
       vertical-align: middle;
-      width: 34%;
+      width: 37%;
       padding: 0 10px;
       border-left: 1px solid #233047;
       overflow: hidden;
@@ -1287,6 +1295,8 @@
       .olm-from { width: 40%; }
       .metrics-inline { display: none; }
       .footer-media-cell { display: none; }
+      .quick-cell { width: 34%; }
+      .quick-cell-vol { width: 48%; }
       .top-left { width: 25%; }
       .top-center { width: 47%; }
       .top-right { width: 28%; }
@@ -1417,6 +1427,37 @@
       <div class="deck-grid" id="deckGrid"></div>
       <div class="bottombar" id="bottombar">
         <div class="quick-cell">
+          <!-- Prev -->
+          <button class="q-icon-btn" data-base-class="q-icon-btn" title="Anterior" onclick="triggerAction('media_prev', this)">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <polygon points="19 20 9 12 19 4 19 20"></polygon>
+              <line x1="5" y1="19" x2="5" y2="5"></line>
+            </svg>
+          </button>
+          <!-- Play/Pause -->
+          <button class="q-icon-btn" id="btnFooterPlay" data-base-class="q-icon-btn" title="Play / Pause" onclick="triggerAction('media_play_pause', this)">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <polygon points="6 4 20 12 6 20 6 4"></polygon>
+            </svg>
+          </button>
+          <!-- Next -->
+          <button class="q-icon-btn" data-base-class="q-icon-btn" title="Próxima" onclick="triggerAction('media_next', this)">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <polygon points="5 4 15 12 5 20 5 4"></polygon>
+              <line x1="19" y1="5" x2="19" y2="19"></line>
+            </svg>
+          </button>
+        </div>
+
+        <div class="footer-media-cell" onclick="openMediaFromFooter()" style="cursor:pointer;">
+          <img class="mini-art" id="footerArt" alt="">
+          <div class="mini-text">
+            <div class="mini-track" id="footerTrack">Nada em reprodução</div>
+            <div class="mini-artist" id="footerArtist">Toque para abrir o player</div>
+          </div>
+        </div>
+
+        <div class="quick-cell quick-cell-vol">
           <!-- Vol - -->
           <button class="q-icon-btn" data-base-class="q-icon-btn" title="Diminuir Volume" onclick="triggerAction('vol_down', this)">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
@@ -1447,35 +1488,6 @@
               <line x1="12" y1="19" x2="20" y2="19"></line>
             </svg>
           </button>
-          <span class="q-sep"></span>
-          <!-- Prev -->
-          <button class="q-icon-btn" data-base-class="q-icon-btn" title="Anterior" onclick="triggerAction('media_prev', this)">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-              <polygon points="19 20 9 12 19 4 19 20"></polygon>
-              <line x1="5" y1="19" x2="5" y2="5"></line>
-            </svg>
-          </button>
-          <!-- Play/Pause -->
-          <button class="q-icon-btn" id="btnFooterPlay" data-base-class="q-icon-btn" title="Play / Pause" onclick="triggerAction('media_play_pause', this)">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-              <polygon points="6 4 20 12 6 20 6 4"></polygon>
-            </svg>
-          </button>
-          <!-- Next -->
-          <button class="q-icon-btn" data-base-class="q-icon-btn" title="Próxima" onclick="triggerAction('media_next', this)">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-              <polygon points="5 4 15 12 5 20 5 4"></polygon>
-              <line x1="19" y1="5" x2="19" y2="19"></line>
-            </svg>
-          </button>
-        </div>
-
-        <div class="footer-media-cell" onclick="openMediaFromFooter()" style="cursor:pointer;">
-          <img class="mini-art" id="footerArt" alt="">
-          <div class="mini-text">
-            <div class="mini-track" id="footerTrack">Nada em reprodução</div>
-            <div class="mini-artist" id="footerArtist">Toque para abrir o player</div>
-          </div>
         </div>
 
         <div class="status-msg" id="statusMsg">Pronto · Mac</div>
