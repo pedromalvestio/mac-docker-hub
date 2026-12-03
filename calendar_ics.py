@@ -308,16 +308,21 @@ class CalendarWatcher:
                     feeds.append((m, list(ent["events"])))
         return merge_events(feeds)
 
-    def today(self, now_ts=None):
-        now_ts = int(now_ts if now_ts else time.time())
+    def _day_events(self, now_ts, offset):
+        """Eventos do dia local (hoje + offset): dia inteiro primeiro, depois por hora."""
         now = dt.datetime.fromtimestamp(now_ts, self._tz)
         d0 = now.replace(hour=0, minute=0, second=0, microsecond=0)
-        d1 = d0 + dt.timedelta(days=1)
+        d0 = (d0 + dt.timedelta(days=offset)).replace(hour=0, minute=0, second=0, microsecond=0)
+        d1 = (d0 + dt.timedelta(days=1)).replace(hour=0, minute=0, second=0, microsecond=0)
         a, b = int(d0.timestamp()), int(d1.timestamp())
-        evs = self._merged()
-        res = [dict(e) for e in evs
+        res = [dict(e) for e in self._merged()
                if e["start"] < b and (e["end"] > a or (e["end"] == e["start"] and e["start"] >= a))]
         res.sort(key=lambda e: (0 if e["all_day"] else 1, e["start"], e["end"]))
+        return res, d0.strftime("%Y-%m-%d")
+
+    def today(self, now_ts=None):
+        now_ts = int(now_ts if now_ts else time.time())
+        res, _ = self._day_events(now_ts, 0)
         nxt = None
         for e in res:
             if e["all_day"]:
@@ -331,6 +336,12 @@ class CalendarWatcher:
             if not e["all_day"] and e["start"] > now_ts:
                 e["starts_in_min"] = int((e["start"] - now_ts + 59) // 60)
         return {"events": res, "next_uid": nxt["uid"] if nxt else None, "now": now_ts}
+
+    def tomorrow(self, now_ts=None):
+        """Eventos de amanhã (lista simples) e a data YYYY-MM-DD."""
+        now_ts = int(now_ts if now_ts else time.time())
+        res, date = self._day_events(now_ts, 1)
+        return {"events": res, "date": date}
 
     def event(self, uid):
         for e in self._merged():

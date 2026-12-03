@@ -1378,11 +1378,16 @@ class DeckHandler(BaseHTTPRequestHandler):
         if st.get("error"):
             status["error"] = st["error"]
         t = CALENDAR.today()
-        events = [{k: v for k, v in e.items() if k != "teams_url"} | {"teams": bool(e.get("teams_url"))}
-                  for e in t["events"]]
+        tm = CALENDAR.tomorrow(t["now"])
+
+        def _pub(lst):
+            return [{k: v for k, v in e.items() if k != "teams_url"} | {"teams": bool(e.get("teams_url"))}
+                    for e in lst]
+        events = _pub(t["events"])
         cals = [{"id": c["id"], "name": c["name"], "color": c["color"], "ok": c["ok"]}
                 for c in CALENDAR.calendars_status()]
         self._send_json({"ok": True, "status": status, "events": events, "calendars": cals,
+                         "tomorrow": _pub(tm["events"]), "tomorrow_date": tm["date"],
                          "next_uid": t["next_uid"], "now": t["now"]})
 
     def do_GET(self):
