@@ -355,6 +355,53 @@
     .al-empty { padding: 30px 16px; text-align: center; color: #7f93ad; font-size: 15px; }
 
     /* Banner de alerta (sobre qualquer ecrã) */
+    /* Player em painel */
+    #mediaSheet {
+      display: none;
+      position: fixed;
+      left: 0; top: 0; right: 0; bottom: 0;
+      z-index: 150;
+      background-color: rgba(3, 7, 14, 0);
+      -webkit-transition: background-color 0.25s ease;
+      transition: background-color 0.25s ease;
+    }
+    #mediaSheet.open { background-color: rgba(3, 7, 14, 0.6); }
+    .ms-panel {
+      position: absolute;
+      left: 10px; right: 10px; bottom: 6px;
+      -webkit-transform: translateY(110%);
+      transform: translateY(110%);
+      -webkit-transition: -webkit-transform 0.25s ease-out;
+      transition: transform 0.25s ease-out;
+    }
+    #mediaSheet.open .ms-panel { -webkit-transform: translateY(0); transform: translateY(0); }
+    .ms-close {
+      position: absolute;
+      top: 10px; right: 10px;
+      z-index: 2;
+      width: 48px; height: 44px;
+      padding: 0;
+      background-color: #1a2436;
+      color: #e5edf7;
+      border: 1px solid #2b3b54;
+      border-radius: 10px;
+    }
+    .ms-close svg { width: 26px; height: 26px; vertical-align: middle; }
+    .ms-close:active { background-color: #263650; }
+    .mini-open {
+      float: right;
+      width: 30px; height: 40px;
+      margin-left: 6px;
+      color: #9cb0c9;
+      text-align: center;
+    }
+    .mini-open svg {
+      width: 24px; height: 24px; margin-top: 8px;
+      -webkit-transition: -webkit-transform 0.25s ease;
+      transition: transform 0.25s ease;
+    }
+    .mini-open.open svg { -webkit-transform: rotate(180deg); transform: rotate(180deg); }
+    .quick-cell .q-icon-btn.q-open-player { display: none; }
     #olBanner {
       display: none;
       position: fixed;
@@ -1371,6 +1418,7 @@
       .olm-from { width: 40%; }
       .metrics-inline { display: none; }
       .footer-media-cell { display: none; }
+      .quick-cell .q-icon-btn.q-open-player { display: inline-block; }
       .quick-cell { width: 37%; }
       .quick-cell-vol { width: 63%; }
       .top-left { width: 25%; }
@@ -1460,6 +1508,8 @@
     body.lowlight .p-lbl { color: #8be3f2; font-weight: bold; }
     body.lowlight .console, body.lowlight .con-foot, body.lowlight .disk-lines { color: #c5f5d5; }
     body.lowlight .seg { background-color: #1b3326; }
+    body.lowlight .ms-close { background-color: #11161f; border-color: #55647a; color: #ffffff; }
+    body.lowlight .mini-open { color: #d9e1ec; }
     /* repõe as faixas e os flashes coloridos que a regra geral dos cartões tapa */
     body.lowlight #actToast { border-left-color: #34d399; }
     body.lowlight #actToast.err { border-left-color: #f87171; }
@@ -1515,13 +1565,6 @@
         </svg>
       </button>
       <!-- Mídia -->
-      <button class="icon-btn" id="tabMedia" title="Mídia" onclick="selectTab('media', true)">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-          <path d="M9 18V5l12-2v13"></path>
-          <circle cx="6" cy="18" r="3"></circle>
-          <circle cx="18" cy="16" r="3"></circle>
-        </svg>
-      </button>
       <!-- Agenda (id interno: outlook) -->
       <button class="icon-btn" id="tabOutlook" title="Agenda" onclick="selectTab('outlook', true)">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
@@ -1592,6 +1635,10 @@
       <div class="deck-grid" id="deckGrid"></div>
       <div class="bottombar" id="bottombar">
         <div class="quick-cell">
+          <!-- Abrir player (só em ecrã estreito, onde o cartão do player está escondido) -->
+          <button class="q-icon-btn q-open-player" title="Player" onclick="togglePlayer()">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18V5l12-2v13"></path><circle cx="6" cy="18" r="3"></circle><circle cx="18" cy="16" r="3"></circle></svg>
+          </button>
           <!-- Prev -->
           <button class="q-icon-btn" data-base-class="q-icon-btn" title="Anterior" onclick="triggerAction('media_prev', this)">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
@@ -1614,7 +1661,8 @@
           </button>
         </div>
 
-        <div class="footer-media-cell" onclick="openMediaFromFooter()" style="cursor:pointer;">
+        <div class="footer-media-cell" onclick="togglePlayer()" style="cursor:pointer;">
+          <span class="mini-open" id="footerOpenIc" title="Abrir player"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="18 15 12 9 6 15"></polyline></svg></span>
           <img class="mini-art" id="footerArt" alt="">
           <div class="mini-text">
             <div class="mini-track" id="footerTrack">Nada em reprodução</div>
@@ -1712,73 +1760,6 @@
       </div>
     </div>
 
-    <!-- ABA 3: PLAYER DE MÍDIA -->
-    <div class="view" id="viewMedia">
-      <div class="media-box" id="mediaBox">
-        <div class="media-art-cell" id="mediaArtCell">
-          <div class="media-art" id="mediaArtBox">
-            <div class="media-art-ph" id="mediaArtPh"></div>
-            <img id="mediaArt" alt="">
-          </div>
-        </div>
-        <div class="media-info-cell">
-          <div class="media-source" id="mediaSource">MÍDIA DO MAC</div>
-          <div class="media-title" id="mediaTitle">Nada em reprodução</div>
-          <div class="media-artist" id="mediaArtist">Abra Spotify, Apple Music ou YouTube no Chrome</div>
-
-          <div class="media-prog" id="mediaProg" style="visibility:hidden;">
-            <div class="media-bar"><div class="media-bar-fill" id="mediaBarFill"></div></div>
-            <div class="media-times"><span class="media-t-r" id="mediaTTotal">0:00</span><span id="mediaTElapsed">0:00</span></div>
-          </div>
-
-          <div class="media-controls">
-            <button class="m-big-btn" data-base-class="m-big-btn" title="Anterior" onclick="triggerAction('media_prev', this)">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                <polygon points="19 20 9 12 19 4 19 20"></polygon>
-                <line x1="5" y1="19" x2="5" y2="5"></line>
-              </svg>
-            </button>
-            <button class="m-big-btn primary" id="btnBigPlay" data-base-class="m-big-btn primary" title="Play / Pause" onclick="triggerAction('media_play_pause', this)">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                <polygon points="6 4 20 12 6 20 6 4"></polygon>
-              </svg>
-            </button>
-            <button class="m-big-btn" data-base-class="m-big-btn" title="Próxima" onclick="triggerAction('media_next', this)">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                <polygon points="5 4 15 12 5 20 5 4"></polygon>
-                <line x1="19" y1="5" x2="19" y2="19"></line>
-              </svg>
-            </button>
-          </div>
-
-          <div class="media-vol-row">
-            <button class="q-icon-btn" data-base-class="q-icon-btn" title="Diminuir Volume" onclick="triggerAction('vol_down', this)">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>
-                <line x1="15" y1="12" x2="21" y2="12"></line>
-              </svg>
-            </button>
-            <button class="q-icon-btn" data-base-class="q-icon-btn" title="Mudo" onclick="triggerAction('vol_mute', this)">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>
-                <line x1="22" y1="9" x2="16" y2="15"></line>
-                <line x1="16" y1="9" x2="22" y2="15"></line>
-              </svg>
-            </button>
-            <button class="q-icon-btn" data-base-class="q-icon-btn" title="Aumentar Volume" onclick="triggerAction('vol_up', this)">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>
-                <line x1="18" y1="9" x2="18" y2="15"></line>
-                <line x1="15" y1="12" x2="21" y2="12"></line>
-              </svg>
-            </button>
-            <span class="vol-pill" id="mediaVolLabel">Volume: --%</span>
-          </div>
-          <div class="media-hint" id="mediaHint">Para ver estado e controlar o Chrome: Ver › Programador › Permitir JavaScript de Apple Events</div>
-        </div>
-      </div>
-    </div>
-
     <!-- ABA: OUTLOOK -->
     <div class="view" id="viewOutlook">
       <div class="ol-box" id="olBox">
@@ -1863,6 +1844,77 @@
   </div>
 
 
+  <!-- Player: painel que sobe a partir do rodapé (fora do main para não apanhar os swipes) -->
+  <div id="mediaSheet" onclick="closePlayer(event)">
+    <div class="ms-panel" id="mediaPanel">
+      <button class="ms-close" title="Fechar" onclick="closePlayer()">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"></polyline></svg>
+      </button>
+      <div class="media-box" id="mediaBox">
+        <div class="media-art-cell" id="mediaArtCell">
+          <div class="media-art" id="mediaArtBox">
+            <div class="media-art-ph" id="mediaArtPh"></div>
+            <img id="mediaArt" alt="">
+          </div>
+        </div>
+        <div class="media-info-cell">
+          <div class="media-source" id="mediaSource">MÍDIA DO MAC</div>
+          <div class="media-title" id="mediaTitle">Nada em reprodução</div>
+          <div class="media-artist" id="mediaArtist">Abra Spotify, Apple Music ou YouTube no Chrome</div>
+
+          <div class="media-prog" id="mediaProg" style="visibility:hidden;">
+            <div class="media-bar"><div class="media-bar-fill" id="mediaBarFill"></div></div>
+            <div class="media-times"><span class="media-t-r" id="mediaTTotal">0:00</span><span id="mediaTElapsed">0:00</span></div>
+          </div>
+
+          <div class="media-controls">
+            <button class="m-big-btn" data-base-class="m-big-btn" title="Anterior" onclick="triggerAction('media_prev', this)">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <polygon points="19 20 9 12 19 4 19 20"></polygon>
+                <line x1="5" y1="19" x2="5" y2="5"></line>
+              </svg>
+            </button>
+            <button class="m-big-btn primary" id="btnBigPlay" data-base-class="m-big-btn primary" title="Play / Pause" onclick="triggerAction('media_play_pause', this)">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <polygon points="6 4 20 12 6 20 6 4"></polygon>
+              </svg>
+            </button>
+            <button class="m-big-btn" data-base-class="m-big-btn" title="Próxima" onclick="triggerAction('media_next', this)">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <polygon points="5 4 15 12 5 20 5 4"></polygon>
+                <line x1="19" y1="5" x2="19" y2="19"></line>
+              </svg>
+            </button>
+          </div>
+
+          <div class="media-vol-row">
+            <button class="q-icon-btn" data-base-class="q-icon-btn" title="Diminuir Volume" onclick="triggerAction('vol_down', this)">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>
+                <line x1="15" y1="12" x2="21" y2="12"></line>
+              </svg>
+            </button>
+            <button class="q-icon-btn" data-base-class="q-icon-btn" title="Mudo" onclick="triggerAction('vol_mute', this)">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>
+                <line x1="22" y1="9" x2="16" y2="15"></line>
+                <line x1="16" y1="9" x2="22" y2="15"></line>
+              </svg>
+            </button>
+            <button class="q-icon-btn" data-base-class="q-icon-btn" title="Aumentar Volume" onclick="triggerAction('vol_up', this)">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>
+                <line x1="18" y1="9" x2="18" y2="15"></line>
+                <line x1="15" y1="12" x2="21" y2="12"></line>
+              </svg>
+            </button>
+            <span class="vol-pill" id="mediaVolLabel">Volume: --%</span>
+          </div>
+          <div class="media-hint" id="mediaHint">Para ver estado e controlar o Chrome: Ver › Programador › Permitir JavaScript de Apple Events</div>
+        </div>
+      </div>
+    </div>
+  </div>
   <div id="actToast"></div>
   <div id="actLog" onclick="closeActLog(event)">
     <div class="al-panel" onclick="if (event.stopPropagation) event.stopPropagation();">
@@ -1889,7 +1941,7 @@
   <script>
     var DIAS = ["Dom", "Seg", "Ter", "Qua", "Qui", "Sex", "Sáb"];
     var MESES = ["Jan", "Fev", "Mar", "Abr", "Mai", "Jun", "Jul", "Ago", "Set", "Out", "Nov", "Dez"];
-    var ALL_TABS = ["deck", "media", "outlook", "monitor", "weather", "clock"];
+    var ALL_TABS = ["deck", "outlook", "monitor", "weather", "clock"];
     var TABS = ALL_TABS.slice(0);
     var pagesApplied = false;
     var currentTab = "deck";
@@ -1984,8 +2036,19 @@
       // 3. Mídia
       var mediaBox = document.getElementById("mediaBox");
       if (mediaBox) {
-        mediaBox.style.height = (innerH - 2) + "px";
-        fitMedia(innerH - 2, winW - 20 - 4 - 28);
+        // o painel ocupa a área dos ecrãs e assenta logo acima do rodapé
+        var bb = document.getElementById("bottombar");
+        var tb = document.getElementById("topbar");
+        var sheet = document.getElementById("mediaSheet");
+        var boxH = innerH - 2;
+        if (bb && tb && sheet) {
+          var vh = window.innerHeight || document.documentElement.clientHeight;
+          var bbTop = bb.getBoundingClientRect().top;
+          sheet.style.bottom = Math.max(0, vh - bbTop) + "px";
+          boxH = Math.max(160, Math.floor(bbTop - tb.getBoundingClientRect().bottom - 12));
+        }
+        mediaBox.style.height = boxH + "px";
+        fitMedia(boxH, winW - 20 - 4 - 28);
       }
 
       // 3b. Outlook
@@ -2154,7 +2217,6 @@
       var views = {
         deck: "viewDeck",
         monitor: "viewMonitor",
-        media: "viewMedia",
         outlook: "viewOutlook",
         weather: "viewWeather",
         clock: "viewClock"
@@ -2162,7 +2224,6 @@
       var tabs = {
         deck: "tabDeck",
         monitor: "tabMonitor",
-        media: "tabMedia",
         outlook: "tabOutlook",
         weather: "tabWeather",
         clock: "tabClock"
@@ -2185,7 +2246,6 @@
       }
       fitLayout();
       if (name === "monitor" && lastMetrics) renderMonitor(lastMetrics);
-      if (name === "media") renderMediaProgress();
       if (name === "weather") wxPick(0);
       if (name === "outlook") olOnActivate();
       else olSetBadge(olUnseen);
@@ -2195,7 +2255,6 @@
       var list = [];
       var tabIds = {
         deck: "tabDeck",
-        media: "tabMedia",
         outlook: "tabOutlook",
         monitor: "tabMonitor",
         weather: "tabWeather",
@@ -2241,9 +2300,32 @@
       selectTab(TABS[n], true, delta > 0 ? "right" : "left");
     }
 
-    function openMediaFromFooter() {
+    // ===== Player em painel (sobe a partir do rodapé) =====
+    var mediaOpen = false, mediaSheetTimer = null;
+
+    function togglePlayer() {
       if (new Date().getTime() < suppressClickUntil) return;
-      selectTab('media', true);
+      if (mediaOpen) closePlayer(); else openPlayer();
+    }
+    function openPlayer() {
+      if (mediaOpen) return;
+      mediaOpen = true;
+      if (mediaSheetTimer) { clearTimeout(mediaSheetTimer); mediaSheetTimer = null; }
+      var sh = document.getElementById("mediaSheet");
+      sh.style.display = "block";
+      fitLayout();
+      renderMediaProgress();
+      document.getElementById("footerOpenIc").className = "mini-open open";
+      setTimeout(function() { sh.className = "open"; }, 30);
+    }
+    function closePlayer(ev) {
+      var sh = document.getElementById("mediaSheet");
+      if (ev && ev.target !== sh) return;  // toque dentro do painel não fecha
+      if (!mediaOpen) return;
+      mediaOpen = false;
+      sh.className = "";
+      document.getElementById("footerOpenIc").className = "mini-open";
+      mediaSheetTimer = setTimeout(function() { sh.style.display = "none"; mediaSheetTimer = null; }, 260);
     }
 
     (function() {
@@ -3221,7 +3303,7 @@
     }
 
     function renderMediaProgress() {
-      if (currentTab !== "media") return;
+      if (!mediaOpen) return;
       var prog = document.getElementById("mediaProg");
       var p = mediaPos;
       if (p.pos === null || p.dur === null || !(p.dur > 0)) {
