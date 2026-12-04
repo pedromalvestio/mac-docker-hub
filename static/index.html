@@ -267,6 +267,88 @@
       white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
     }
 
+    /* Toast da última ação + histórico */
+    #actToast {
+      position: fixed;
+      left: 50%;
+      bottom: 84px;
+      width: 420px;
+      margin-left: -210px;
+      z-index: 210;
+      background-color: #0f1623;
+      border: 1px solid #2b3b54;
+      border-left: 5px solid #10b981;
+      border-radius: 10px;
+      padding: 9px 14px;
+      color: #e5edf7;
+      font-size: 15px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      -webkit-box-shadow: 0 6px 18px rgba(0,0,0,0.6); box-shadow: 0 6px 18px rgba(0,0,0,0.6);
+      opacity: 0;
+      visibility: hidden;
+      -webkit-transition: opacity 0.25s ease, visibility 0.25s;
+      transition: opacity 0.25s ease, visibility 0.25s;
+    }
+    #actToast.show { opacity: 1; visibility: visible; }
+    #actToast.err { border-left-color: #ef4444; }
+    #actToast b { color: #ffffff; }
+    .act-dot {
+      display: none;
+      position: absolute;
+      top: 5px; right: 6px;
+      width: 8px; height: 8px;
+      border-radius: 4px;
+      background-color: #ef4444;
+    }
+    #btnActLog { position: relative; }
+    #actLog {
+      display: none;
+      position: fixed;
+      left: 0; top: 0; right: 0; bottom: 0;
+      z-index: 220;
+      background-color: rgba(3, 7, 14, 0.7);
+    }
+    .al-panel {
+      position: absolute;
+      left: 50%;
+      top: 50%;
+      width: 560px;
+      margin-left: -280px;
+      height: 400px;
+      margin-top: -200px;
+      background-color: #111927;
+      border: 1px solid #2b3b54;
+      border-radius: 14px;
+      -webkit-box-shadow: 0 10px 30px rgba(0,0,0,0.7); box-shadow: 0 10px 30px rgba(0,0,0,0.7);
+      overflow: hidden;
+    }
+    .al-head {
+      display: table; table-layout: fixed; width: 100%;
+      height: 50px;
+      border-bottom: 1px solid #22324a;
+    }
+    .al-title, .al-x { display: table-cell; vertical-align: middle; }
+    .al-title { padding-left: 16px; font-size: 17px; font-weight: bold; color: #ffffff; }
+    .al-x { width: 56px; text-align: center; font-size: 30px; color: #9cb0c9; cursor: pointer; }
+    .al-list {
+      height: 349px;
+      overflow-y: auto;
+      -webkit-overflow-scrolling: touch;
+    }
+    .al-row {
+      display: table; table-layout: fixed; width: 100%;
+      border-bottom: 1px solid #1a2638;
+    }
+    .al-t, .al-m { display: table-cell; vertical-align: middle; padding: 9px 0; }
+    .al-t { width: 92px; padding-left: 16px; font-size: 14px; color: #8299b8; font-family: Menlo, monospace; }
+    .al-m { padding-right: 14px; font-size: 15px; color: #dbe6f5; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .al-m b { color: #ffffff; }
+    .al-row.err .al-m { color: #fca5a5; }
+    .al-row.err .al-m b { color: #fecaca; }
+    .al-empty { padding: 30px 16px; text-align: center; color: #7f93ad; font-size: 15px; }
+
     /* Banner de alerta (sobre qualquer ecrã) */
     #olBanner {
       display: none;
@@ -387,29 +469,18 @@
       margin-right: 0;
     }
     .quick-cell-vol {
-      width: 26%;
+      width: 35%;
+      text-align: right;
       padding-left: 10px;
       border-left: 1px solid #233047;
     }
     .footer-media-cell {
       display: table-cell;
       vertical-align: middle;
-      width: 37%;
+      width: 46%;
       padding: 0 10px;
       border-left: 1px solid #233047;
       overflow: hidden;
-    }
-    .status-msg {
-      display: table-cell;
-      vertical-align: middle;
-      width: 18%;
-      text-align: right;
-      font-size: 12px;
-      color: #93c5fd;
-      font-weight: bold;
-      white-space: nowrap;
-      overflow: hidden;
-      text-overflow: ellipsis;
     }
     .q-icon-btn {
       display: inline-block;
@@ -1295,8 +1366,8 @@
       .olm-from { width: 40%; }
       .metrics-inline { display: none; }
       .footer-media-cell { display: none; }
-      .quick-cell { width: 34%; }
-      .quick-cell-vol { width: 48%; }
+      .quick-cell { width: 37%; }
+      .quick-cell-vol { width: 63%; }
       .top-left { width: 25%; }
       .top-center { width: 47%; }
       .top-right { width: 28%; }
@@ -1488,9 +1559,16 @@
               <line x1="12" y1="19" x2="20" y2="19"></line>
             </svg>
           </button>
+          <!-- Histórico de ações -->
+          <button class="q-icon-btn" id="btnActLog" title="Últimas ações" onclick="openActLog()">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M3 12a9 9 0 1 0 3-6.7"></path>
+              <polyline points="3 4 3 9 8 9"></polyline>
+              <polyline points="12 7 12 12 15 14"></polyline>
+            </svg>
+            <span class="act-dot" id="actLogDot"></span>
+          </button>
         </div>
-
-        <div class="status-msg" id="statusMsg">Pronto · Mac</div>
       </div>
     </div>
 
@@ -1690,6 +1768,17 @@
     </div>
   </div>
 
+
+  <div id="actToast"></div>
+  <div id="actLog" onclick="closeActLog(event)">
+    <div class="al-panel" onclick="if (event.stopPropagation) event.stopPropagation();">
+      <div class="al-head">
+        <div class="al-title">Últimas ações</div>
+        <div class="al-x" onclick="closeActLog()">&times;</div>
+      </div>
+      <div class="al-list" id="actLogList"></div>
+    </div>
+  </div>
 
   <div id="olBanner" onclick="olBannerTap()">
     <div class="olb-card" id="olbCard">
@@ -2162,7 +2251,7 @@
           btn.className = "icon-btn active";
           setTimeout(fitLayout, 200);
         } else {
-          document.getElementById("statusMsg").innerHTML = "Use Adicionar à tela inicial";
+          showToast("Use <b>Adicionar à tela inicial</b> para ecrã inteiro", false);
         }
       } else {
         var exit = doc.exitFullscreen || doc.webkitExitFullscreen || doc.webkitCancelFullScreen || doc.mozCancelFullScreen;
@@ -2765,12 +2854,75 @@
       renderChart("barsRam", histRam, 55, 80);
     }
 
+    // ---- Toast da última ação + histórico ----
+    var actLog = [];
+    var actToastTimer = null;
+    var actLabels = {};
+
+    function escHtml(t) {
+      return String(t).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+    }
+
+    function actLabel(id, el) {
+      if (actLabels[id]) return actLabels[id];
+      if (el && el.getAttribute && el.getAttribute("title")) return el.getAttribute("title");
+      return id;
+    }
+
+    function showToast(html, isErr) {
+      var t = document.getElementById("actToast");
+      t.innerHTML = html;
+      t.className = "show" + (isErr ? " err" : "");
+      if (actToastTimer) clearTimeout(actToastTimer);
+      actToastTimer = setTimeout(function() {
+        t.className = isErr ? "err" : "";
+      }, 5000);
+    }
+
+    function logAction(label, msg, isErr) {
+      var d = macDate(macNow());
+      var when = pad2(d.getUTCHours()) + ":" + pad2(d.getUTCMinutes()) + ":" + pad2(d.getUTCSeconds());
+      actLog.unshift({ t: when, label: label, msg: msg, err: !!isErr });
+      if (actLog.length > 40) actLog.length = 40;
+      var html = "<b>" + escHtml(label) + "</b>" + (msg && msg !== label ? " · " + escHtml(msg) : "");
+      showToast(html, isErr);
+      if (isErr) document.getElementById("actLogDot").style.display = "block";
+      if (document.getElementById("actLog").style.display === "block") renderActLog();
+    }
+
+    function renderActLog() {
+      var list = document.getElementById("actLogList");
+      if (!actLog.length) {
+        list.innerHTML = '<div class="al-empty">Ainda sem ações nesta sessão.</div>';
+        return;
+      }
+      var h = "";
+      for (var i = 0; i < actLog.length; i++) {
+        var a = actLog[i];
+        h += '<div class="al-row' + (a.err ? ' err' : '') + '"><div class="al-t">' + a.t + '</div>' +
+          '<div class="al-m"><b>' + escHtml(a.label) + '</b>' +
+          (a.msg && a.msg !== a.label ? ' · ' + escHtml(a.msg) : '') + '</div></div>';
+      }
+      list.innerHTML = h;
+      list.scrollTop = 0;
+    }
+
+    function openActLog() {
+      if (new Date().getTime() < suppressClickUntil) return;
+      renderActLog();
+      document.getElementById("actLog").style.display = "block";
+      document.getElementById("actLogDot").style.display = "none";
+    }
+
+    function closeActLog() {
+      document.getElementById("actLog").style.display = "none";
+    }
+
     function triggerAction(id, el) {
       if (new Date().getTime() < suppressClickUntil) return;
       if (el) {
         el.className = el.className + " pressed";
       }
-      document.getElementById("statusMsg").innerHTML = "A executar...";
       xhrPost("/api/action", { id: id }, function(err, res) {
         if (el) {
           var base = el.getAttribute("data-base-class") || "deck-btn";
@@ -2784,9 +2936,9 @@
           }, 500);
         }
         if (err || !res) {
-          document.getElementById("statusMsg").innerHTML = "Erro Mac";
+          logAction(actLabel(id, el), "Sem ligação ao Mac", true);
         } else {
-          document.getElementById("statusMsg").innerHTML = res.message || "OK";
+          logAction(actLabel(id, el), res.message || (res.ok ? "OK" : "Falhou"), !res.ok);
         }
         if (id.indexOf("media_") === 0 || id.indexOf("vol_") === 0) {
           setTimeout(refreshMedia, 350);
@@ -2801,6 +2953,7 @@
       buttonCount = buttons.length || 12;
       for (var i = 0; i < buttons.length; i++) {
         var b = buttons[i];
+        actLabels[b.id] = b.label;
         var iconHtml = "";
         if (b.icon) {
           iconHtml = '<img class="app-icon" src="' + b.icon + '" alt="" onerror="this.style.display=\'none\';this.nextSibling.style.display=\'inline-block\';">' +
