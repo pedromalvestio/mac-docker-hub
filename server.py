@@ -30,6 +30,14 @@ import settings_store
 BASE_DIR = (sys._MEIPASS if getattr(sys, "frozen", False) and hasattr(sys, "_MEIPASS")
             else os.path.dirname(os.path.abspath(__file__)))
 STATIC_DIR = os.path.join(BASE_DIR, "static")
+# Ícone da app (gerado a partir de assets/AppIcon.icns) servido como favicon
+_APP_ICON_ROUTES = {
+    "/favicon.ico": "icon-32.png",
+    "/favicon-32.png": "icon-32.png",
+    "/favicon-64.png": "icon-64.png",
+    "/apple-touch-icon.png": "icon-192.png",
+    "/apple-touch-icon-precomposed.png": "icon-192.png",
+}
 TEMP_BIN = os.path.join(BASE_DIR, "temp_sensor")
 TEMP_SRC = os.path.join(BASE_DIR, "temp_sensor.c")
 MEDIA_BIN = os.path.join(BASE_DIR, "media_key")
@@ -1538,6 +1546,10 @@ class DeckHandler(BaseHTTPRequestHandler):
                 self._send_file(icon_path, "image/png", cache_control="public, max-age=86400")
             else:
                 self.send_error(HTTPStatus.NOT_FOUND, "Icon not found")
+        elif path in _APP_ICON_ROUTES:
+            # Ícone da app do Mac como favicon / ícone do ecrã inicial
+            self._send_file(os.path.join(STATIC_DIR, "appicon", _APP_ICON_ROUTES[path]), "image/png",
+                            cache_control="public, max-age=86400")
         elif path == "/api/config":
             self._send_json(load_config())
         elif path == "/api/metrics":
