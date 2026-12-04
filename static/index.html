@@ -52,6 +52,7 @@
     .top-right {
       width: 20%;
       text-align: right;
+      font-size: 0; /* sem espaços entre os 4 botões, para caberem numa linha */
     }
 
     /* Relógio + Temp/CPU/RAM bem próximos à esquerda */
@@ -1387,6 +1388,89 @@
       .clk-cell { display: block; width: 100%; }
       .standby-stats { margin-top: 12px; }
     }
+
+    /* ===== Modo brilho baixo: alto contraste para ler com o ecrã escuro =====
+       Fundo preto, cartões com borda clara, texto secundário claro e mais grosso,
+       destaques mais vivos, sem sombras. Ativo com a classe "lowlight" no body. */
+    body.lowlight, html.lowlight { background-color: #000000; color: #ffffff; }
+    body.lowlight .topbar { background-color: #000000; border-bottom-color: #3d4a5e; }
+    body.lowlight .bottombar { background-color: #000000; border-color: #3d4a5e; }
+    body.lowlight .quick-cell-vol, body.lowlight .footer-media-cell { border-left-color: #3d4a5e; }
+    body.lowlight .metrics-inline { border-left-color: #3d4a5e; }
+    /* cartões e caixas */
+    body.lowlight .m-chip, body.lowlight .deck-btn, body.lowlight .olm-row, body.lowlight .ag-card,
+    body.lowlight .media-box, body.lowlight .weather-hero, body.lowlight .forecast-card,
+    body.lowlight .w-tile, body.lowlight .standby-box, body.lowlight .clk-wx, body.lowlight .pm-card,
+    body.lowlight .al-panel, body.lowlight .olb-card, body.lowlight #actToast, body.lowlight .media-art,
+    body.lowlight .mini-art {
+      background-color: #0a0d12; border-color: #46546a;
+      -webkit-box-shadow: none; box-shadow: none;
+    }
+    body.lowlight .deck-btn { border: 1px solid #333f50; }
+    body.lowlight .deck-btn:active, body.lowlight .deck-btn.pressed { background-color: #1c2a42; }
+    body.lowlight .ag-card.now { background-color: #2a1f05; }
+    body.lowlight .ag-card.next { background-color: #0c1a33; }
+    body.lowlight .forecast-card.f-sel { background-color: #0f1d36; border-color: #60a5fa; }
+    /* botões */
+    body.lowlight .icon-btn, body.lowlight .q-icon-btn, body.lowlight .m-big-btn,
+    body.lowlight .pm-mode, body.lowlight .pm-gear, body.lowlight .pm-ctl, body.lowlight .pm-step,
+    body.lowlight .pm-tog {
+      background-color: #11161f; border-color: #55647a; color: #f1f5f9;
+    }
+    body.lowlight .icon-btn.active, body.lowlight .m-big-btn.primary, body.lowlight .ol-open,
+    body.lowlight .ag-join, body.lowlight .pm-done {
+      background-color: #2f6fe0; border-color: #93c5fd; color: #ffffff;
+    }
+    body.lowlight .icon-btn.auto-on { background-color: #0b8a62; border-color: #6ee7b7; }
+    body.lowlight .icon-btn.ll-on { background-color: #a16207; border-color: #fcd34d; color: #ffffff; }
+    /* texto principal */
+    body.lowlight .btn-title, body.lowlight .olm-subj, body.lowlight .ag-title, body.lowlight .mini-track,
+    body.lowlight .w-desc, body.lowlight .al-m, body.lowlight .standby-stats, body.lowlight .pm-set-l,
+    body.lowlight .olb-s, body.lowlight .w-tile-val, body.lowlight #actToast { color: #ffffff; }
+    /* texto secundário: de cinza-azulado para cinza claro, e mais grosso */
+    body.lowlight .date-small, body.lowlight .m-chip-lbl, body.lowlight .m-chip-sub, body.lowlight .mini-artist,
+    body.lowlight .ol-col-title, body.lowlight .olm-head-l, body.lowlight .olm-head-s, body.lowlight .olm-from,
+    body.lowlight .ol-empty, body.lowlight .ag-time, body.lowlight .ag-loc, body.lowlight .ag-legend,
+    body.lowlight .clk-next, body.lowlight .al-t, body.lowlight .al-empty, body.lowlight .al-x,
+    body.lowlight .olb-b, body.lowlight .olb-x, body.lowlight .media-artist, body.lowlight .media-times,
+    body.lowlight .vol-pill, body.lowlight .weather-hero-right, body.lowlight .w-tile-lbl,
+    body.lowlight .w-tile-val small, body.lowlight .f-peak, body.lowlight .w-temp-min, body.lowlight .w-label,
+    body.lowlight .f-wind, body.lowlight .f-day, body.lowlight .f-min, body.lowlight .f-desc,
+    body.lowlight .clk-wx-s, body.lowlight .pm-label, body.lowlight .pm-sess, body.lowlight .ag-card.tent .ag-title {
+      color: #d9e1ec; font-weight: bold;
+    }
+    body.lowlight .media-artist, body.lowlight .w-desc, body.lowlight .olb-s { font-weight: normal; }
+    body.lowlight .date-small, body.lowlight .m-chip-lbl, body.lowlight .mini-artist { font-size: 12px; }
+    /* destaques mais vivos */
+    body.lowlight .w-city, body.lowlight .standby-date, body.lowlight .media-source, body.lowlight .f-rain,
+    body.lowlight .ag-card.next .ag-lbl, body.lowlight .f-peak .fp-min { color: #93c5fd; }
+    body.lowlight .media-source { background-color: #0a0d12; border-color: #60a5fa; }
+    body.lowlight .media-bar { background-color: #3d4a5e; }
+    body.lowlight .media-bar-fill { background-color: #60a5fa; }
+    body.lowlight .media-art-ph { color: #7b8ba3; }
+    body.lowlight .w-peak-max { background-color: #2a0f0f; border-color: #f87171; color: #fecaca; }
+    body.lowlight .w-peak-min { background-color: #0c1a33; border-color: #60a5fa; color: #dbeafe; }
+    body.lowlight .pm-dot, body.lowlight .pm-tog-sw { border-color: #7b8ba3; }
+    /* consola do Monitor: verdes e cianos mais claros */
+    body.lowlight .console, body.lowlight .panel { background-color: #000000; border-color: #2f5a42; }
+    body.lowlight .con-head { background-color: #04100a; border-bottom-color: #2f5a42; }
+    body.lowlight .con-head-l, body.lowlight .con-head-r, body.lowlight .dl-k, body.lowlight .p-meta {
+      color: #a7e8bf; font-weight: bold;
+    }
+    body.lowlight .p-lbl { color: #8be3f2; font-weight: bold; }
+    body.lowlight .console, body.lowlight .con-foot, body.lowlight .disk-lines { color: #c5f5d5; }
+    body.lowlight .seg { background-color: #1b3326; }
+    /* repõe as faixas e os flashes coloridos que a regra geral dos cartões tapa */
+    body.lowlight #actToast { border-left-color: #34d399; }
+    body.lowlight #actToast.err { border-left-color: #f87171; }
+    body.lowlight .olb-card { border-left-color: #60a5fa; }
+    body.lowlight .olb-card.meeting { border-left-color: #fbbf24; }
+    body.lowlight .olb-ic { color: #60a5fa; }
+    body.lowlight .ag-card { border-left-color: #55647a; }
+    body.lowlight .deck-btn.ok-flash { background-color: #0f3d2e; }
+    body.lowlight .deck-btn.err-flash { background-color: #4a1219; }
+    body.lowlight .q-icon-btn.ok-flash { background-color: #065f46; border-color: #34d399; }
+    body.lowlight .pm-tog.on .pm-tog-sw { background-color: #10b981; }
   </style>
 </head>
 <body>
@@ -1475,6 +1559,12 @@
       <button class="icon-btn" id="btnAuto" title="Auto" onclick="toggleAuto()">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
           <polygon points="5 3 19 12 5 21 5 3"></polygon>
+        </svg>
+      </button>
+      <!-- Brilho baixo (alto contraste) -->
+      <button class="icon-btn" id="btnLowlight" title="Brilho baixo" onclick="toggleLowlight()">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path>
         </svg>
       </button>
       <!-- Tela cheia -->
@@ -2020,6 +2110,8 @@
         serverOffsetMs = d.now_ms + (t1 - t0) / 2 - t1;
         if (typeof d.offset_min === "number") tzOffsetMin = d.offset_min;
         updateClocks();
+        llTimeOk = true;
+        llCheck();
       };
       xhr.send();
     }
@@ -3792,6 +3884,57 @@
       pmLoop();
     }
 
+    // ===== Modo brilho baixo =====
+    // Liga sozinho às 20h e desliga às 7h (hora do Mac); o botão da lua troca à mão a
+    // qualquer momento e a escolha vale até à próxima mudança de horário.
+    var LL_KEY = "deckLowlight", LL_ON_H = 20, LL_OFF_H = 7;
+    var llState = { on: false, sched: null };
+    var llTimeOk = false;   // só segue o horário depois de saber a hora do Mac
+
+    function llSchedule() {
+      var h = macDate(macNow()).getUTCHours();
+      return (h >= LL_ON_H || h < LL_OFF_H);
+    }
+    function llSave() {
+      try { window.localStorage.setItem(LL_KEY, JSON.stringify(llState)); } catch (e) {}
+    }
+    function llApply() {
+      var b = document.body;
+      var cls = (" " + b.className + " ").replace(" lowlight ", " ");
+      b.className = (cls + (llState.on ? " lowlight" : "")).replace(/^\s+|\s+$/g, "").replace(/\s+/g, " ");
+      var btn = document.getElementById("btnLowlight");
+      if (btn) btn.className = llState.on ? "icon-btn ll-on" : "icon-btn";
+      if (typeof renderCharts === "function" && currentTab === "monitor") renderCharts();
+    }
+    function llCheck() {
+      if (!llTimeOk) return;
+      var sched = llSchedule();
+      if (llState.sched !== sched) {
+        // mudou de período (ou primeira vez): segue o horário
+        llState.sched = sched;
+        llState.on = sched;
+        llSave();
+        llApply();
+      }
+    }
+    function toggleLowlight() {
+      if (new Date().getTime() < suppressClickUntil) return;
+      llState.on = !llState.on;
+      llSave();
+      llApply();
+    }
+    function llInit() {
+      try {
+        var raw = window.localStorage.getItem(LL_KEY);
+        if (raw) {
+          var o = JSON.parse(raw);
+          if (o && typeof o.on === "boolean") llState = { on: o.on, sched: (typeof o.sched === "boolean") ? o.sched : null };
+        }
+      } catch (e) {}
+      llApply();
+      setInterval(llCheck, 60000);
+    }
+
     window.onresize = fitLayout;
     if (document.addEventListener) {
       document.addEventListener("fullscreenchange", fitLayout, false);
@@ -3799,6 +3942,7 @@
     }
 
     updateClocks();
+    llInit();
     syncTime();
     setInterval(syncTime, 60000);
     fitLayout();
