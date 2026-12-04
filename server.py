@@ -1337,7 +1337,7 @@ class DeckHandler(BaseHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(body)
 
-    def _outlook_allowed(self):
+    def _outlook_ip_ok(self):
         ip = self.client_address[0]
         if ip in ("127.0.0.1", "::1"):
             return True
@@ -1345,7 +1345,11 @@ class DeckHandler(BaseHTTPRequestHandler):
             allowed = load_config().get("outlook_allowed_ips") or []
         except Exception:
             allowed = []
-        if not allowed or ip in allowed:
+        return not allowed or ip in allowed
+
+    def _outlook_allowed(self):
+        ip = self.client_address[0]
+        if self._outlook_ip_ok():
             return True
         self._send_json({"ok": False, "error": "Este aparelho não está autorizado",
                          "client_ip": ip}, status=HTTPStatus.FORBIDDEN)
@@ -1484,23 +1488,38 @@ class DeckHandler(BaseHTTPRequestHandler):
     def _outlook_get(self):
         if not self._outlook_allowed():
             return
+        self._send_json(self._outlook_payload(self._query_since()))
+
+    def _query_since(self):
         qs = urllib.parse.parse_qs(urllib.parse.urlparse(self.path).query)
         try:
-            since = int((qs.get("since") or ["0"])[0])
+            return int((qs.get("since") or ["0"])[0])
         except ValueError:
-            since = 0
+            return 0
+
+    def _outlook_payload(self, since):
         st = OUTLOOK.status()
         status = {"ok": bool(st.get("ok")), "last_check": st.get("last_check")}
         if st.get("error"):
             status["error"] = st["error"]
-        self._send_json({
+        return {
             "ok": True, "status": status,
             "alerts": [_public_alert(a) for a in OUTLOOK.alerts()],
             "new": [_public_alert(a) for a in OUTLOOK.new_since(since)] if since > 0 else [],
             "max_id": OUTLOOK.max_id(), "unseen": OUTLOOK.unseen(),
             "seen_id": OUTLOOK.seen_id(),
             "client_ip": self.client_address[0],
-        })
+        }
+
+    def _poll_get(self):
+        """Um só pedido com métricas, média e Outlook (poupa o Wi-Fi do tablet)."""
+        if self._outlook_ip_ok():
+            ol = {"code": 200, "data": self._outlook_payload(self._query_since())}
+        else:
+            ol = {"code": 403, "data": {"ok": False, "error": "Este aparelho não está autorizado",
+                                        "client_ip": self.client_address[0]}}
+        self._send_json({"metrics": TELEMETRY.get_metrics(), "media": TELEMETRY.get_media(),
+                         "outlook": ol})
 
     def _calendar_get(self):
         if not self._outlook_allowed():
@@ -1530,6 +1549,9 @@ class DeckHandler(BaseHTTPRequestHandler):
             return
         if path == "/api/calendar":
             self._calendar_get()
+            return
+        if path == "/api/poll":
+            self._poll_get()
             return
         if path == "/api/time":
             self._time_get()

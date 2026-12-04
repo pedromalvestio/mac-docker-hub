@@ -2031,10 +2031,10 @@
       var ss = pad2(now.getUTCSeconds());
       var dateStr = DIAS[now.getUTCDay()] + ", " + pad2(now.getUTCDate()) + " " + MESES[now.getUTCMonth()] + " " + now.getUTCFullYear();
 
-      document.getElementById("topClock").innerHTML = hh + ":" + mm + ":" + ss;
-      document.getElementById("topDate").innerHTML = dateStr;
-      document.getElementById("bigClock").innerHTML = hh + ":" + mm;
-      document.getElementById("bigDate").innerHTML = dateStr;
+      setText("topClock", hh + ":" + mm + ":" + ss);
+      setText("topDate", dateStr);
+      setText("bigClock", hh + ":" + mm);
+      setText("bigDate", dateStr);
     }
 
     function isShownTab(name) {
@@ -2092,6 +2092,8 @@
         document.getElementById(tabs[k]).className = (k === name) ? "icon-btn active" : "icon-btn";
       }
       fitLayout();
+      if (name === "monitor" && lastMetrics) renderMonitor(lastMetrics);
+      if (name === "media") renderMediaProgress();
       if (name === "weather") wxPick(0);
       if (name === "outlook") olOnActivate();
       else olSetBadge(olUnseen);
@@ -2283,7 +2285,6 @@
     var olShowing = false;
     var olHideTimer = null;
     var olEndTimer = null;
-    var olFetching = false;
     var olBoxH = 400;
     var olNarrow = false;
     var agTomData = null;
@@ -2670,11 +2671,12 @@
       xhrPost("/api/outlook/open", {}, function() {});
     }
 
-    function olPoll() {
-      if (olFetching || olForbidden) return;
-      olFetching = true;
-      olGet("/api/outlook?since=" + (olLastId === null ? 0 : olLastId), function(code, d) {
-        olFetching = false;
+    function olSince() {
+      return olLastId === null ? 0 : olLastId;
+    }
+
+    function olApply(code, d) {
+        if (olForbidden) return;
         if (code === 403) {
           olForbidden = true;
           if (d && d.client_ip) olClientIp = d.client_ip;
@@ -2704,7 +2706,6 @@
         } else {
           olSetBadge(olUnseen);
         }
-      });
     }
 
     function olNextBanner() {
@@ -2978,9 +2979,9 @@
       fitLayout();
     }
 
-    function refreshMetrics() {
-      xhrGet("/api/metrics", function(err, m) {
-        if (err || !m) return;
+    var lastMetrics = null;
+
+    function applyMetrics(m) {
         var cpu = m.cpu_pct !== undefined ? m.cpu_pct : 0;
         var ram = m.ram || { pct: 0, used_gb: 0, total_gb: 0 };
         var disk = m.disk || { pct: 0, used_gb: 0, total_gb: 0 };
@@ -2991,9 +2992,29 @@
         var load = m.load || "-";
         var upt = m.uptime || "-";
 
-        document.getElementById("pillTemp").innerHTML = tempTxt;
-        document.getElementById("pillCpu").innerHTML = cpu + "%";
-        document.getElementById("pillRam").innerHTML = ram.pct + "%";
+        setText("pillTemp", tempTxt);
+        setText("pillCpu", cpu + "%");
+        setText("pillRam", ram.pct + "%");
+
+        var tv = hasTemp ? temps.cpu_c : 0;
+        pushHist(histCpu, cpu);
+        pushHist(histTemp, tv);
+        pushHist(histRam, ram.pct);
+        lastMetrics = m;
+        if (currentTab === "monitor") renderMonitor(m);
+    }
+
+    // Ecrã Monitor (consola, medidores e gráficos): só é desenhado quando está à vista
+    function renderMonitor(m) {
+        var cpu = m.cpu_pct !== undefined ? m.cpu_pct : 0;
+        var ram = m.ram || { pct: 0, used_gb: 0, total_gb: 0 };
+        var disk = m.disk || { pct: 0, used_gb: 0, total_gb: 0 };
+        var temps = m.temps || {};
+        var hasTemp = (temps.cpu_c !== null && temps.cpu_c !== undefined);
+        var tempTxt = hasTemp ? (temps.cpu_c + "°C") : "N/D";
+        var host = m.hostname || "mac";
+        var load = m.load || "-";
+        var upt = m.uptime || "-";
 
         document.getElementById("conTitle").innerHTML = "mac@" + host + " — sysmon";
         document.getElementById("conUp").innerHTML = "up " + upt + " · load " + load;
@@ -3023,12 +3044,7 @@
         document.getElementById("dkFree").innerHTML = free + " GB";
         document.getElementById("dkTotal").innerHTML = disk.total_gb + " GB";
 
-        pushHist(histCpu, cpu);
-        pushHist(histTemp, tv);
-        pushHist(histRam, ram.pct);
         renderCharts();
-
-      });
     }
 
     var mediaKind = "music";
@@ -3043,7 +3059,7 @@
       var el = document.getElementById(id);
       if (!el) return;
       if (el.textContent !== undefined) {
-        el.textContent = txt;
+        if (el.textContent !== txt) el.textContent = txt;
       } else {
         el.innerText = txt;
       }
@@ -3113,6 +3129,7 @@
     }
 
     function renderMediaProgress() {
+      if (currentTab !== "media") return;
       var prog = document.getElementById("mediaProg");
       var p = mediaPos;
       if (p.pos === null || p.dur === null || !(p.dur > 0)) {
@@ -3141,6 +3158,13 @@
     function refreshMedia() {
       xhrGet("/api/media", function(err, md) {
         if (err || !md) return;
+        applyMedia(md);
+      });
+    }
+
+    var mediaPlayShown = null;
+
+    function applyMedia(md) {
         var active = !!md.active;
         var title = md.title || "Nada em reprodução";
         var sub = "";
@@ -3174,9 +3198,12 @@
 
         document.getElementById("mediaHint").style.display = md.js_disabled ? "block" : "none";
 
-        var playSvg = (md.playing === true) ? SVG_PAUSE : SVG_PLAY;
-        document.getElementById("btnFooterPlay").innerHTML = playSvg;
-        document.getElementById("btnBigPlay").innerHTML = playSvg;
+        if (mediaPlayShown !== (md.playing === true)) {
+          mediaPlayShown = (md.playing === true);
+          var playSvg = mediaPlayShown ? SVG_PAUSE : SVG_PLAY;
+          document.getElementById("btnFooterPlay").innerHTML = playSvg;
+          document.getElementById("btnBigPlay").innerHTML = playSvg;
+        }
 
         var volTxt = "Volume: --";
         if (md.muted) {
@@ -3185,7 +3212,6 @@
           volTxt = "Volume: " + md.volume + "%";
         }
         setText("mediaVolLabel", volTxt);
-      });
     }
 
     function formatDayLabel(isoDate, idx) {
@@ -3665,6 +3691,7 @@
       var m = Math.floor(sec / 60);
       return pad2(m) + ":" + pad2(sec % 60);
     }
+    var pmLastDash = null;
     function pmRender(full) {
       var mode = pmSt.mode;
       var col = PM_COLORS[mode];
@@ -3680,7 +3707,11 @@
       if (frac > 1) frac = 1;
       var C = 276.46;
       var arc = document.getElementById("pmArc");
-      arc.setAttribute("stroke-dashoffset", (C * (1 - frac)).toFixed(2));
+      var dash = (C * (1 - frac)).toFixed(1);
+      if (dash !== pmLastDash || full) {
+        pmLastDash = dash;
+        arc.setAttribute("stroke-dashoffset", dash);
+      }
       if (!full) return;
       arc.setAttribute("stroke", col);
       document.getElementById("pmLabel").innerHTML = PM_NAMES[mode];
@@ -3730,11 +3761,22 @@
     }
     function pmTick() {
       pmCheckDate();
-      if (pmSt.running && new Date().getTime() >= pmSt.endAt) {
+      if (!pmSt.running) return;
+      if (new Date().getTime() >= pmSt.endAt) {
         pmFinish(false);
         return;
       }
       pmRender(false);
+    }
+    function pmLoop() {
+      pmTick();
+      // a contar: acorda logo a seguir à mudança de segundo; parado: 1 vez por segundo
+      var d = 1000;
+      if (pmSt.running) {
+        var r = pmRemaining() % 1000;
+        d = (r > 0 ? r : 1000) + 20;
+      }
+      setTimeout(pmLoop, d);
     }
     function pmInit() {
       pmLoad();
@@ -3747,7 +3789,7 @@
       }
       pmSave();
       pmRender(true);
-      setInterval(pmTick, 300);
+      pmLoop();
     }
 
     window.onresize = fitLayout;
@@ -3770,15 +3812,43 @@
       }
     });
 
-    refreshMetrics();
-    refreshMedia();
+    // Um só pedido ao Mac (métricas + média + Outlook). A cada 3 s quando o tablet está a ser
+    // usado ou há algo a tocar; a cada 15 s após 2 min sem toques (modo repouso), para o
+    // Wi-Fi do tablet poder descansar. O primeiro toque acorda logo.
+    var POLL_ACTIVE_MS = 3000, POLL_IDLE_MS = 15000, IDLE_AFTER_MS = 120000;
+    var lastInteract = new Date().getTime();
+    var pollTimer = null, pollBusy = false;
+
+    function deckIdle() {
+      return !mediaPos.playing && (new Date().getTime() - lastInteract > IDLE_AFTER_MS);
+    }
+    function pollAll() {
+      if (pollTimer) { clearTimeout(pollTimer); pollTimer = null; }
+      if (pollBusy) return;
+      pollBusy = true;
+      olGet("/api/poll?since=" + olSince(), function(code, d) {
+        pollBusy = false;
+        if (code === 200 && d) {
+          if (d.metrics) applyMetrics(d.metrics);
+          if (d.media) applyMedia(d.media);
+          if (d.outlook) olApply(d.outlook.code, d.outlook.data);
+        }
+        pollTimer = setTimeout(pollAll, deckIdle() ? POLL_IDLE_MS : POLL_ACTIVE_MS);
+      });
+    }
+    function deckWake() {
+      var wasIdle = deckIdle();
+      lastInteract = new Date().getTime();
+      if (wasIdle) pollAll();
+    }
+    document.addEventListener("touchstart", deckWake, true);
+    document.addEventListener("mousedown", deckWake, true);
+    document.addEventListener("keydown", deckWake, true);
+
     refreshWeather();
-    setInterval(refreshMetrics, 2500);
-    setInterval(refreshMedia, 3000);
+    pollAll();
     setInterval(renderMediaProgress, 1000);
     setInterval(refreshWeather, 600000);
-    olPoll();
-    setInterval(olPoll, 4000);
     (function() {
       var marks = [["agList", "ag"], ["agListTom", "ag2"]];
       for (var m = 0; m < marks.length; m++) {
