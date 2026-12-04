@@ -31,10 +31,12 @@ Edite o arquivo `buttons.json` (basta atualizar o navegador do tablet para ver a
 A chave opcional `"pages"` define a ordem das telas (abas do topo, deslize e Modo Auto). Para esconder uma tela, basta removê-la da lista:
 
 ```json
-"pages": ["deck", "media", "monitor", "weather", "clock"]
+"pages": ["deck", "outlook", "monitor", "weather", "clock"]
 ```
 
-IDs válidos: `deck` (Atalhos), `media` (Mídia), `monitor` (Monitor), `weather` (Clima) e `clock` (Relógio/Pomodoro). IDs inválidos e repetidos são ignorados; se a chave faltar ou a lista ficar vazia, vale a ordem padrão acima. Se o Relógio estiver escondido, o Pomodoro continua rodando em segundo plano, mas não troca de tela ao terminar uma fase.
+IDs válidos: `deck` (Atalhos), `outlook` (Agenda), `monitor` (Monitor), `weather` (Clima) e `clock` (Relógio/Pomodoro). IDs inválidos e repetidos são ignorados; se a chave faltar ou a lista ficar vazia, vale a ordem padrão acima. Se o Relógio estiver escondido, o Pomodoro continua rodando em segundo plano, mas não troca de tela ao terminar uma fase.
+
+O player de música não é uma tela: abre-se a partir do rodapé (toque na capa, no nome ou na seta ⌃; em ecrã estreito, no botão com a nota) e sobe por cima da tela atual. Um `media` antigo na lista é ignorado.
 
 No app instalado, o arquivo é editado pelo menu **Editar botões…** (fica em `~/Library/Application Support/MacTabletDeck/buttons.json`); basta recarregar a página do tablet.
 
