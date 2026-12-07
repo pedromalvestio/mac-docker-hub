@@ -69,9 +69,25 @@ O menu mostra:
 - **Endereço da rede local** (clique para copiar e digitar no tablet).
 - **Métricas** de CPU, temperatura e RAM, atualizadas a cada 3 s.
 - **Abrir no navegador**, **Editar botões…** (abre o `buttons.json`).
+- **Abrir no tablet (USB)** e **Reabrir no tablet quando o IP mudar** (ver abaixo).
 - **Parar/Iniciar servidor**, **Reiniciar servidor** e **Sair**.
 
 > Atenção: o app usa a mesma porta do `./start.sh` (8765 por padrão). Rode apenas um dos dois por vez.
+
+### Abrir a página no tablet pelo cabo (adb)
+
+Se o IP do Mac mudar (por exemplo depois de reiniciar o router), o tablet perde a ligação. Com o tablet ligado por USB, o app abre lá a página com o endereço novo, usando o `adb`:
+
+```zsh
+adb shell am start -a android.intent.action.VIEW -d "http://<ip-do-mac>:8765"
+```
+
+- Precisa do `adb` no Mac (`brew install android-platform-tools`) e da **Depuração USB** ativa no tablet (Definições › Opções do programador). Na primeira vez, aceite no tablet o pedido para permitir este Mac.
+- **Abrir no tablet (USB)** envia o endereço atual na hora.
+- **Reabrir no tablet quando o IP mudar** (ligado por padrão): a cada 10 s o app compara o endereço do Mac com o último enviado; se mudou e há um tablet ligado, abre-o lá sozinho. O último endereço fica em `tablet.json`, ao lado do `buttons.json`.
+- O browser do tablet reutiliza o mesmo separador, em vez de abrir um novo de cada vez.
+
+Para o IP não mudar, reserve um endereço fixo para o Mac no router (reserva DHCP).
 
 ## Alertas do Outlook
 
