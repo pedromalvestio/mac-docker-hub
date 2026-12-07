@@ -87,6 +87,10 @@ adb shell am start -a android.intent.action.VIEW -d "http://<ip-do-mac>:8765"
 - **Reabrir no tablet quando o IP mudar** (ligado por padrão): a cada 10 s o app compara o endereço do Mac com o último enviado; se mudou e há um tablet ligado, abre-o lá sozinho. O último endereço fica em `tablet.json`, ao lado do `buttons.json`.
 - O browser do tablet reutiliza o mesmo separador, em vez de abrir um novo de cada vez.
 
+### A página reencontra o Mac sozinha (Wi-Fi)
+
+Se a página do tablet estiver aberta quando o IP do Mac muda, ela própria resolve: após 3 pedidos falhados seguidos mostra "Sem ligação ao Mac — a procurar na rede…" e testa os outros endereços da mesma rede (por exemplo `192.168.1.1` a `.254`, na mesma porta), pedindo o favicon do deck. Ao encontrá-lo, muda para o novo endereço e leva o Pomodoro e o modo brilho baixo. Se não encontrar, tenta de novo a cada 30 s. Só funciona enquanto a página continua aberta: se o tablet a recarregar com o Mac fora do ar, use o cabo (acima) ou o IP fixo (abaixo).
+
 Para o IP não mudar, reserve um endereço fixo para o Mac no router (reserva DHCP).
 
 ## Alertas do Outlook

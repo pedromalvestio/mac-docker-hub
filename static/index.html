@@ -273,6 +273,26 @@
     }
 
     /* Toast da última ação + histórico */
+    /* Aviso fixo de ligação perdida / a procurar o Mac */
+    #connBanner {
+      display: none;
+      position: fixed;
+      left: 50%; top: 64px;
+      width: 520px; margin-left: -260px;
+      z-index: 205;
+      padding: 10px 14px;
+      background-color: #2a1f05;
+      border: 1px solid #b7791f;
+      border-radius: 10px;
+      color: #fde68a;
+      font-size: 15px;
+      font-weight: bold;
+      text-align: center;
+    }
+    #connBanner.ok { background-color: #0f3d2e; border-color: #34d399; color: #d1fae5; }
+    @media (max-width: 780px) {
+      #connBanner { width: auto; left: 10px; right: 10px; margin-left: 0; }
+    }
     #actToast {
       position: fixed;
       left: 50%;
@@ -1915,6 +1935,7 @@
       </div>
     </div>
   </div>
+  <div id="connBanner"></div>
   <div id="actToast"></div>
   <div id="actLog" onclick="closeActLog(event)">
     <div class="al-panel" onclick="if (event.stopPropagation) event.stopPropagation();">
@@ -1939,6 +1960,26 @@
   </div>
 
   <script>
+    // Quando a página muda sozinha para o novo IP do Mac, o localStorage do endereço antigo
+    // fica para trás (é por origem). As preferências vêm no #carry= e são repostas aqui.
+    var CARRY_KEYS = ["macdeck.pomodoro", "deckLowlight"];
+    (function importCarry() {
+      var m = /(?:^#|&)carry=([^&]*)/.exec(window.location.hash || "");
+      if (!m) return;
+      try {
+        var o = JSON.parse(decodeURIComponent(m[1]));
+        for (var i = 0; i < CARRY_KEYS.length; i++) {
+          var k = CARRY_KEYS[i];
+          if (o && typeof o[k] === "string") window.localStorage.setItem(k, o[k]);
+        }
+      } catch (e) {}
+      try {
+        window.history.replaceState(null, "", window.location.pathname + window.location.search);
+      } catch (e2) {
+        window.location.hash = "";
+      }
+    })();
+
     var DIAS = ["Dom", "Seg", "Ter", "Qua", "Qui", "Sex", "Sáb"];
     var MESES = ["Jan", "Fev", "Mar", "Abr", "Mai", "Jun", "Jul", "Ago", "Set", "Out", "Nov", "Dez"];
     var ALL_TABS = ["deck", "outlook", "monitor", "weather", "clock"];
@@ -4055,12 +4096,131 @@
       olGet("/api/poll?since=" + olSince(), function(code, d) {
         pollBusy = false;
         if (code === 200 && d) {
+          connOk();
           if (d.metrics) applyMetrics(d.metrics);
           if (d.media) applyMedia(d.media);
           if (d.outlook) olApply(d.outlook.code, d.outlook.data);
+        } else {
+          connFail();
         }
-        pollTimer = setTimeout(pollAll, deckIdle() ? POLL_IDLE_MS : POLL_ACTIVE_MS);
+        // sem ligação: tenta de 3 em 3 s, mesmo em repouso
+        pollTimer = setTimeout(pollAll, (connFails === 0 && deckIdle()) ? POLL_IDLE_MS : POLL_ACTIVE_MS);
       });
+    }
+
+    // ===== Reencontrar o Mac quando o IP dele muda =====
+    // Após 3 pedidos falhados seguidos, procura o servidor nos outros endereços da mesma
+    // rede /24 (mesma porta), pedindo o favicon de 64 px como imagem (funciona entre
+    // endereços, sem CORS). Ao encontrá-lo, muda a página para lá com as preferências.
+    // 6 em paralelo: os browsers só fazem poucos pedidos de imagem ao mesmo tempo, e um pedido
+    // em fila não pode ser dado como falhado antes de começar. Na rede local a resposta chega
+    // em milissegundos, por isso 1,5 s por endereço chega (pior caso ~65 s para a rede toda).
+    var CONN_FAILS_TO_SCAN = 3, CONN_PARALLEL = 6, CONN_PROBE_MS = 1500, CONN_RETRY_MS = 30000;
+    var connFails = 0, connGen = 0, connScanning = false, connRetryTimer = null, connBannerTimer = null;
+
+    function connShow(html, ok) {
+      var b = document.getElementById("connBanner");
+      if (connBannerTimer) { clearTimeout(connBannerTimer); connBannerTimer = null; }
+      b.innerHTML = html;
+      b.className = ok ? "ok" : "";
+      b.style.display = "block";
+    }
+    function connHide() {
+      document.getElementById("connBanner").style.display = "none";
+    }
+    function connOk() {
+      if (connFails >= CONN_FAILS_TO_SCAN) {
+        connShow("Ligação ao Mac restabelecida", true);
+        connBannerTimer = setTimeout(connHide, 3000);
+      } else if (connScanning) {
+        connHide();
+      }
+      connFails = 0;
+      connGen++;                 // cancela uma procura em curso
+      connScanning = false;
+      if (connRetryTimer) { clearTimeout(connRetryTimer); connRetryTimer = null; }
+    }
+    function connFail() {
+      connFails++;
+      if (connFails === CONN_FAILS_TO_SCAN) connScan();
+      else if (connFails > CONN_FAILS_TO_SCAN && !connScanning && !connRetryTimer) connScan();
+    }
+    function connCarry() {
+      var o = {};
+      for (var i = 0; i < CARRY_KEYS.length; i++) {
+        try {
+          var v = window.localStorage.getItem(CARRY_KEYS[i]);
+          if (v !== null) o[CARRY_KEYS[i]] = v;
+        } catch (e) {}
+      }
+      return encodeURIComponent(JSON.stringify(o));
+    }
+    function connGo(ip, port) {
+      connShow("Mac encontrado em " + ip + " — a ligar…", true);
+      var url = "http://" + ip + (port ? ":" + port : "") + window.location.pathname + "#carry=" + connCarry();
+      setTimeout(function() { window.location.replace(url); }, 600);
+    }
+    // hostIp: só para testes; por omissão usa o endereço desta página
+    function connScan(hostIp) {
+      if (connScanning) return;
+      var host = hostIp || window.location.hostname;
+      var port = window.location.port;
+      var mm = /^(\d+)\.(\d+)\.(\d+)\.(\d+)$/.exec(host);
+      if (!mm) {
+        connShow("Sem ligação ao Mac", false);
+        return;
+      }
+      connScanning = true;
+      var gen = ++connGen;
+      connShow("Sem ligação ao Mac — a procurar na rede…", false);
+      var base = mm[1] + "." + mm[2] + "." + mm[3] + ".";
+      var own = parseInt(mm[4], 10);
+      var order = [];
+      for (var dd = 1; dd < 255; dd++) {
+        if (own - dd >= 1) order.push(own - dd);
+        if (own + dd <= 254) order.push(own + dd);
+      }
+      var idx = 0, active = 0, found = false;
+
+      function next() {
+        if (found || gen !== connGen) return;
+        if (idx >= order.length && active === 0) {
+          connScanning = false;
+          connShow("Mac não encontrado na rede — nova tentativa em 30 s", false);
+          connRetryTimer = setTimeout(function() {
+            connRetryTimer = null;
+            if (connFails >= CONN_FAILS_TO_SCAN) connScan(hostIp);
+          }, CONN_RETRY_MS);
+          return;
+        }
+        while (active < CONN_PARALLEL && idx < order.length) probe(base + order[idx++]);
+      }
+      function probe(ip) {
+        active++;
+        var img = new Image(), done = false;
+        var t = setTimeout(function() { finish(false); }, CONN_PROBE_MS);
+        function finish(ok) {
+          if (done) return;
+          done = true;
+          clearTimeout(t);
+          img.onload = null;
+          img.onerror = null;
+          if (!ok) img.src = "data:image/gif;base64,R0lGODlhAQABAAAAACw=";  // larga o pedido pendente
+          active--;
+          if (gen !== connGen) return;
+          if (ok && !found) {
+            found = true;
+            connScanning = false;
+            connGo(ip, port);
+          } else {
+            next();
+          }
+        }
+        img.onload = function() { finish((img.naturalWidth || img.width) === 64); };
+        img.onerror = function() { finish(false); };
+        img.src = "http://" + ip + (port ? ":" + port : "") + "/favicon-64.png?_t=" + new Date().getTime();
+      }
+      next();
     }
     function deckWake() {
       var wasIdle = deckIdle();
