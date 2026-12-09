@@ -23,6 +23,7 @@ from collections import OrderedDict
 from http import HTTPStatus
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
+import buttons_editor
 import calendar_ics
 import outlook_notifs
 import settings_store
@@ -94,6 +95,14 @@ def read_cpu_ticks():
 def load_config():
     with open(CONFIG_PATH, "r", encoding="utf-8") as f:
         return json.load(f)
+
+
+def config_version():
+    """Muda sempre que o buttons.json é gravado (o tablet volta a pedir os botões)."""
+    try:
+        return int(os.path.getmtime(CONFIG_PATH) * 1000)
+    except OSError:
+        return 0
 
 
 def get_local_ip():
@@ -1396,6 +1405,27 @@ class DeckHandler(BaseHTTPRequestHandler):
             self._send_file(os.path.join(STATIC_DIR, "settings.html"), "text/html; charset=utf-8")
         elif path == "/api/settings":
             self._send_json(self._settings_view())
+        elif path == "/api/settings/buttons":
+            try:
+                buttons = load_config().get("buttons", [])
+            except Exception:
+                self._send_json({"ok": False, "error": "O buttons.json não é JSON válido"},
+                                status=HTTPStatus.INTERNAL_SERVER_ERROR)
+                return
+            self._send_json({"ok": True, "buttons": buttons_editor.editor_view(buttons),
+                             "apps": buttons_editor.list_apps(), "max": buttons_editor.MAX_BUTTONS})
+        elif path == "/api/settings/appicon":
+            q = (urllib.parse.parse_qs(urllib.parse.urlparse(self.path).query).get("name") or [""])[0]
+            png = buttons_editor.icon_png(q)
+            if not png:
+                self.send_error(HTTPStatus.NOT_FOUND, "App não encontrada")
+                return
+            self.send_response(HTTPStatus.OK)
+            self.send_header("Content-Type", "image/png")
+            self.send_header("Cache-Control", "private, max-age=600")
+            self.send_header("Content-Length", str(len(png)))
+            self.end_headers()
+            self.wfile.write(png)
         elif path == "/api/settings/geocode":
             q = (urllib.parse.parse_qs(urllib.parse.urlparse(self.path).query).get("q") or [""])[0].strip()
             if len(q) < 2:
@@ -1438,6 +1468,19 @@ class DeckHandler(BaseHTTPRequestHandler):
                 raise ValueError
         except Exception:
             self._send_json({"ok": False, "error": "JSON inválido"}, status=HTTPStatus.BAD_REQUEST)
+            return
+        if "buttons" in data:
+            try:
+                saved = buttons_editor.save_buttons(CONFIG_PATH, data["buttons"],
+                                                    os.path.join(STATIC_DIR, "icons"))
+            except ValueError as exc:
+                self._send_json({"ok": False, "error": str(exc)}, status=HTTPStatus.BAD_REQUEST)
+                return
+            except Exception:
+                self._send_json({"ok": False, "error": "Não foi possível gravar o buttons.json"},
+                                status=HTTPStatus.INTERNAL_SERVER_ERROR)
+                return
+            self._send_json({"ok": True, "buttons": buttons_editor.editor_view(saved)})
             return
         keys = ("weather", "timezone", "calendar_add", "calendar_update", "calendar_remove")
         partial = {k: data[k] for k in keys if k in data}
@@ -1519,7 +1562,7 @@ class DeckHandler(BaseHTTPRequestHandler):
             ol = {"code": 403, "data": {"ok": False, "error": "Este aparelho não está autorizado",
                                         "client_ip": self.client_address[0]}}
         self._send_json({"metrics": TELEMETRY.get_metrics(), "media": TELEMETRY.get_media(),
-                         "outlook": ol})
+                         "outlook": ol, "cfg": config_version()})
 
     def _calendar_get(self):
         if not self._outlook_allowed():
@@ -1565,6 +1608,14 @@ class DeckHandler(BaseHTTPRequestHandler):
             filename = os.path.basename(path)
             icon_path = os.path.join(STATIC_DIR, "icons", filename)
             if os.path.isfile(icon_path):
+                self._send_file(icon_path, "image/png", cache_control="public, max-age=86400")
+            else:
+                self.send_error(HTTPStatus.NOT_FOUND, "Icon not found")
+        elif path.startswith("/user-icons/") and path.endswith(".png"):
+            # Ícones extraídos das apps pelo editor de botões (pasta icons/ ao lado do buttons.json)
+            filename = os.path.basename(path)
+            icon_path = os.path.join(buttons_editor.user_icons_dir(os.path.dirname(CONFIG_PATH)), filename)
+            if re.match(r"^[a-z0-9_-]{1,40}\.png$", filename) and os.path.isfile(icon_path):
                 self._send_file(icon_path, "image/png", cache_control="public, max-age=86400")
             else:
                 self.send_error(HTTPStatus.NOT_FOUND, "Icon not found")

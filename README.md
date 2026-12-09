@@ -24,7 +24,16 @@ Painel estilo Stream Deck + Smart Dashboard criado especificamente para rodar li
 
 ## Como personalizar botões
 
-Edite o arquivo `buttons.json` (basta atualizar o navegador do tablet para ver as alterações).
+No menu bar, **Editar botões…** abre o editor na página de Preferências do Mac (`http://127.0.0.1:8765/settings#botoes`, só no próprio Mac). Lá dá para:
+
+- adicionar, editar, remover e mudar a ordem dos botões (até 24);
+- escolher o que cada botão abre: **App do Mac** (com a lista das apps instaladas), **Site** (`http://` ou `https://`) ou **Terminal** (um comando);
+- juntar **alternativas**: o Mac tenta a primeira e, se não existir, passa à seguinte;
+- escolher a aparência: o **ícone da app** (extraído do Mac para a pasta `icons/` ao lado do `buttons.json`) ou **letras e cor**.
+
+O editor grava só a chave `buttons` do `buttons.json` (guarda antes uma cópia em `buttons.json.bak`). O tablet volta a pedir os botões sozinho poucos segundos depois, sem recarregar a página.
+
+O resto (`pages`, `quick_actions`, `outlook_allowed_ips`, `title`) continua no ficheiro: menu **Abrir ficheiro de configuração…**.
 
 ### Ordem das telas (`pages`)
 
@@ -38,7 +47,7 @@ IDs válidos: `deck` (Atalhos), `outlook` (Agenda), `monitor` (Monitor), `weathe
 
 O player de música não é uma tela: abre-se a partir do rodapé (toque na capa, no nome ou na seta ⌃; em ecrã estreito, no botão com a nota) e sobe por cima da tela atual. Um `media` antigo na lista é ignorado.
 
-No app instalado, o arquivo é editado pelo menu **Editar botões…** (fica em `~/Library/Application Support/MacTabletDeck/buttons.json`); basta recarregar a página do tablet.
+No app instalado, o ficheiro abre pelo menu **Abrir ficheiro de configuração…** (fica em `~/Library/Application Support/MacTabletDeck/buttons.json`). Os botões do tablet atualizam-se sozinhos; para `pages`, recarregue a página do tablet.
 
 ## Instalar como app
 
@@ -68,7 +77,7 @@ O menu mostra:
 - **Status** do servidor (ativo/parado/erro) e a porta.
 - **Endereço da rede local** (clique para copiar e digitar no tablet).
 - **Métricas** de CPU, temperatura e RAM, atualizadas a cada 3 s.
-- **Abrir no navegador**, **Editar botões…** (abre o `buttons.json`).
+- **Abrir no navegador**, **Editar botões…** (editor visual) e **Abrir ficheiro de configuração…** (o `buttons.json`).
 - **Abrir no tablet (USB)** e **Reabrir no tablet quando o IP mudar** (ver abaixo).
 - **Parar/Iniciar servidor**, **Reiniciar servidor** e **Sair**.
 
