@@ -3175,17 +3175,19 @@
         var b = buttons[i];
         actLabels[b.id] = b.label;
         var iconHtml = "";
+        var bColor = /^#[0-9a-fA-F]{6}$/.test(b.color || "") ? b.color : "#2563eb";
+        var bBadge = escHtml(b.badge || "APP");
         if (b.icon) {
-          iconHtml = '<img class="app-icon" src="' + b.icon + '" alt="" onerror="this.style.display=\'none\';this.nextSibling.style.display=\'inline-block\';">' +
-            '<div class="badge" style="display:none;background-color:' + (b.color || '#2563eb') + ';">' + (b.badge || 'APP') + '</div>';
+          iconHtml = '<img class="app-icon" src="' + escHtml(b.icon) + '" alt="" onerror="this.style.display=\'none\';this.nextSibling.style.display=\'inline-block\';">' +
+            '<div class="badge" style="display:none;background-color:' + bColor + ';">' + bBadge + '</div>';
         } else {
-          iconHtml = '<div class="badge" style="background-color:' + (b.color || '#2563eb') + ';">' + (b.badge || 'APP') + '</div>';
+          iconHtml = '<div class="badge" style="background-color:' + bColor + ';">' + bBadge + '</div>';
         }
         html += '<div class="deck-btn-wrap">' +
-          '<div class="deck-btn" role="button" data-base-class="deck-btn" onclick="triggerAction(\'' + b.id + '\', this)">' +
+          '<div class="deck-btn" role="button" data-base-class="deck-btn" onclick="triggerAction(\'' + escHtml(String(b.id).replace(/[^a-zA-Z0-9_-]/g, "")) + '\', this)">' +
             '<div class="deck-btn-inner">' +
               iconHtml +
-              '<div class="btn-title">' + b.label + '</div>' +
+              '<div class="btn-title">' + escHtml(b.label || "") + '</div>' +
             '</div>' +
           '</div>' +
         '</div>';
@@ -4079,6 +4081,18 @@
       }
     });
 
+    // Os botões foram mudados no editor do Mac: volta a pedi-los (sem recarregar a página)
+    var cfgVersion = null;
+    function cfgCheck(v) {
+      if (!v) return;
+      if (cfgVersion !== null && v !== cfgVersion) {
+        xhrGet("/api/config", function(err, cfg) {
+          if (!err && cfg) renderConfig(cfg);
+        });
+      }
+      cfgVersion = v;
+    }
+
     // Um só pedido ao Mac (métricas + média + Outlook). A cada 3 s quando o tablet está a ser
     // usado ou há algo a tocar; a cada 15 s após 2 min sem toques (modo repouso), para o
     // Wi-Fi do tablet poder descansar. O primeiro toque acorda logo.
@@ -4100,6 +4114,7 @@
           if (d.metrics) applyMetrics(d.metrics);
           if (d.media) applyMedia(d.media);
           if (d.outlook) olApply(d.outlook.code, d.outlook.data);
+          cfgCheck(d.cfg);
         } else {
           connFail();
         }

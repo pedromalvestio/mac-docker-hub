@@ -41,6 +41,32 @@
   li button { width: 100%; text-align: left; background: #0b0f17; border: 1px solid #1f2937; font-weight: 500; margin-top: 6px; }
   li button:hover { border-color: #3b82f6; }
   li small { color: #94a3b8; }
+  .bt { display: flex; align-items: center; gap: 10px; background: #0b0f17; border: 1px solid #1f2937; border-radius: 10px; padding: 8px 10px; margin-top: 8px; }
+  .bt .nm { flex: 1; min-width: 0; }
+  .bt .nm b { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .bt .nm small { color: #94a3b8; display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .bt button { padding: 6px 10px; font-size: 13px; }
+  .bt .mv { padding: 6px 8px; min-width: 30px; }
+  .ic { width: 40px; height: 40px; flex: none; border-radius: 9px; display: flex; align-items: center; justify-content: center; color: #fff; font-weight: 700; font-size: 14px; overflow: hidden; }
+  .ic img { width: 100%; height: 100%; object-fit: contain; }
+  .ed { background: #0b0f17; border: 1px solid #3b82f6; border-radius: 12px; padding: 14px; margin-top: 8px; }
+  .ed label { display: block; color: #94a3b8; font-size: 13px; margin: 12px 0 4px; }
+  .ed label:first-child { margin-top: 0; }
+  .tg { display: flex; gap: 6px; margin-top: 6px; }
+  .tg select { width: 150px; flex: none; }
+  .tg button { padding: 6px 12px; }
+  .warn { color: #fbbf24; font-size: 12px; margin: 4px 0 0; }
+  .look { display: flex; gap: 14px; align-items: flex-start; }
+  .pv { width: 108px; flex: none; background: #121826; border: 1px solid #1f2937; border-radius: 12px; padding: 12px 6px 8px; text-align: center; }
+  .pv .ic { width: 56px; height: 56px; margin: 0 auto; font-size: 18px; border-radius: 12px; }
+  .pv div.t { font-size: 12px; margin-top: 6px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .opts { flex: 1; min-width: 0; }
+  .opt { display: flex; align-items: center; gap: 8px; margin: 2px 0 8px; cursor: pointer; }
+  .opt input[type=radio] { width: auto; margin: 0; }
+  .opt.dis { opacity: .45; cursor: default; }
+  .bdg { display: flex; gap: 8px; margin-left: 24px; }
+  .bdg input[type=text] { width: 80px; text-transform: uppercase; }
+  .bdg input[type=color] { width: 48px; height: 40px; padding: 2px; }
   #toast { position: fixed; left: 50%; bottom: 28px; transform: translateX(-50%); background: #1f2937; border: 1px solid #334155; padding: 10px 18px; border-radius: 10px; opacity: 0; transition: opacity .2s; pointer-events: none; max-width: 90vw; }
   #toast.show { opacity: 1; } #toast.err { border-color: #f87171; color: #fca5a5; }
 </style>
@@ -49,6 +75,15 @@
 <main>
   <h1>Preferências</h1>
   <p class="sub">Guardadas só neste Mac. Recarregue a página no tablet para aplicar.</p>
+
+  <section id="botoes">
+    <h2>Botões do deck</h2>
+    <p class="status off" id="btStatus">…</p>
+    <div id="btList"></div>
+    <div class="row"><button id="btAdd">Adicionar botão</button></div>
+    <p class="help">O tablet atualiza os botões sozinho poucos segundos depois de guardar.</p>
+    <datalist id="appList"></datalist>
+  </section>
 
   <section>
     <h2>Agenda</h2>
@@ -254,7 +289,245 @@ $("tzMac").onclick = function () {
   $("tz").value = state.mac_timezone;
   save({ timezone: state.mac_timezone }, "Fuso do Mac aplicado. Recarregue o tablet.");
 };
+// ===== Botões do deck =====
+var bt = { list: [], apps: [], max: 24, editing: null };
+var TYPES = [["app", "App do Mac"], ["url", "Site"], ["cli_terminal", "Terminal"]];
+var PH = { app: "Nome da app (ex.: Safari)", url: "https://…", cli_terminal: "Comando (ex.: codex)" };
+
+function el(tag, cls, text) {
+  var e = document.createElement(tag);
+  if (cls) e.className = cls;
+  if (text !== undefined) e.textContent = text;
+  return e;
+}
+function iconBox(cls, icon, badge, color) {
+  var box = el("div", cls);
+  if (icon) {
+    var img = new Image();
+    img.src = icon;
+    img.onerror = function () { box.innerHTML = ""; box.textContent = badge || "?"; box.style.background = color; };
+    box.appendChild(img);
+  } else {
+    box.textContent = badge || "?";
+    box.style.background = color;
+  }
+  return box;
+}
+function describe(b) {
+  var t = b.targets[0] || { type: "app", target: "" };
+  var name = { app: "App", url: "Site", cli_terminal: "Terminal" }[t.type] || t.type;
+  var s = name + ": " + t.target;
+  if (b.targets.length > 1) s += " · +" + (b.targets.length - 1) + (b.targets.length === 2 ? " alternativa" : " alternativas");
+  return s;
+}
+
+function renderButtons() {
+  var list = $("btList");
+  list.innerHTML = "";
+  var n = bt.list.length;
+  $("btStatus").textContent = n + " de " + bt.max + " botões";
+  bt.list.forEach(function (b, i) {
+    if (bt.editing === i) { list.appendChild(editor(b, i)); return; }
+    var row = el("div", "bt");
+    row.appendChild(iconBox("ic", b.icon, b.badge, b.color));
+    var nm = el("div", "nm");
+    nm.appendChild(el("b", "", b.label));
+    nm.appendChild(el("small", "", describe(b)));
+    row.appendChild(nm);
+    var up = el("button", "sec mv", "↑"); up.title = "Subir"; up.disabled = i === 0;
+    var dn = el("button", "sec mv", "↓"); dn.title = "Descer"; dn.disabled = i === n - 1;
+    up.onclick = function () { move(i, -1); };
+    dn.onclick = function () { move(i, 1); };
+    var ed = el("button", "sec", "Editar");
+    ed.onclick = function () { bt.editing = i; renderButtons(); };
+    var rm = el("button", "sec", "Remover");
+    rm.onclick = function () {
+      if (!confirm("Remover o botão " + b.label + "?")) return;
+      var next = bt.list.slice(0); next.splice(i, 1);
+      saveButtons(next, "Botão removido");
+    };
+    [up, dn, ed, rm].forEach(function (x) { row.appendChild(x); });
+    if (bt.editing !== null) [up, dn, ed, rm].forEach(function (x) { x.disabled = true; });
+    list.appendChild(row);
+  });
+  if (bt.editing === n) list.appendChild(editor(null, n));
+  $("btAdd").disabled = n >= bt.max || bt.editing !== null;
+}
+
+function move(i, d) {
+  var next = bt.list.slice(0);
+  var x = next[i]; next[i] = next[i + d]; next[i + d] = x;
+  saveButtons(next, "Ordem guardada");
+}
+
+function editor(orig, idx) {
+  var b = orig ? JSON.parse(JSON.stringify(orig)) :
+    { id: "", label: "", sublabel: "", badge: "", color: "#2563eb", icon: "", targets: [{ type: "app", target: "" }] };
+  // ícone: "keep" (o atual), "app" (extraído da app) ou "badge" (letras e cor)
+  var mode = b.icon ? "keep" : "app", modeChosen = false;
+  var badgeTouched = !!b.badge;
+  var box = el("div", "ed");
+
+  box.appendChild(el("label", "", "Nome no botão"));
+  var name = el("input"); name.maxLength = 24; name.value = b.label; name.placeholder = "Ex.: Safari";
+  box.appendChild(name);
+
+  box.appendChild(el("label", "", "O que abre"));
+  var tgBox = el("div");
+  box.appendChild(tgBox);
+  var addAlt = el("button", "sec", "+ Alternativa");
+  addAlt.style.marginTop = "6px";
+  box.appendChild(addAlt);
+  var altHelp = el("p", "help", "Com alternativas, o Mac tenta a primeira; se não existir, passa à seguinte.");
+  box.appendChild(altHelp);
+
+  box.appendChild(el("label", "", "Aparência"));
+  var look = el("div", "look");
+  var pv = el("div", "pv");
+  var opts = el("div", "opts");
+  look.appendChild(pv); look.appendChild(opts);
+  box.appendChild(look);
+
+  // primeira app do botão que está instalada neste Mac (é dessa que vem o ícone)
+  function firstApp() {
+    for (var i = 0; i < b.targets.length; i++) {
+      var v = b.targets[i].target.trim();
+      if (b.targets[i].type === "app" && v && bt.apps.indexOf(v) >= 0) return v;
+    }
+    return "";
+  }
+  function autoBadge() {
+    if (badgeTouched) return;
+    var w = name.value.trim().split(/\s+/).filter(Boolean);
+    b.badge = (w.length > 1 ? w[0][0] + w[1][0] : (w[0] || "").slice(0, 2)).toUpperCase();
+  }
+
+  function drawTargets() {
+    tgBox.innerHTML = "";
+    b.targets.forEach(function (t, i) {
+      var line = el("div", "tg");
+      var sel = el("select");
+      TYPES.forEach(function (o) { var op = el("option", "", o[1]); op.value = o[0]; sel.appendChild(op); });
+      sel.value = t.type;
+      var inp = el("input"); inp.value = t.target; inp.placeholder = PH[t.type];
+      if (t.type === "app") inp.setAttribute("list", "appList");
+      var warn = el("p", "warn");
+      function check() {
+        var v = inp.value.trim();
+        warn.textContent = (t.type === "app" && v && bt.apps.indexOf(v) < 0) ? "Esta app não está instalada neste Mac." : "";
+      }
+      sel.onchange = function () { t.type = sel.value; drawTargets(); drawLook(); };
+      inp.oninput = function () { t.target = inp.value; check(); };
+      inp.onchange = function () { t.target = inp.value.trim(); check(); drawLook(); };
+      line.appendChild(sel); line.appendChild(inp);
+      if (b.targets.length > 1) {
+        var rm = el("button", "sec", "×"); rm.title = "Remover alternativa";
+        rm.onclick = function () { b.targets.splice(i, 1); drawTargets(); drawLook(); };
+        line.appendChild(rm);
+      }
+      tgBox.appendChild(line);
+      tgBox.appendChild(warn);
+      check();
+    });
+    addAlt.disabled = b.targets.length >= 5;
+  }
+  addAlt.onclick = function () { b.targets.push({ type: "app", target: "" }); drawTargets(); };
+
+  function drawLook() {
+    var app = firstApp();
+    // até a pessoa escolher, usa o ícone atual ou, num botão novo, o da app quando houver
+    if (!modeChosen) mode = (orig && orig.icon) ? "keep" : (app ? "app" : "badge");
+    else if (mode === "app" && !app) mode = orig && orig.icon ? "keep" : "badge";
+    autoBadge();
+    pv.innerHTML = "";
+    var icon = mode === "keep" ? b.icon : mode === "app" ? "/api/settings/appicon?name=" + encodeURIComponent(app) : "";
+    pv.appendChild(iconBox("ic", icon, b.badge, b.color));
+    pv.appendChild(el("div", "t", name.value.trim() || "Nome"));
+
+    opts.innerHTML = "";
+    function opt(val, text, enabled) {
+      var l = el("label", "opt" + (enabled ? "" : " dis"));
+      var r = el("input"); r.type = "radio"; r.name = "iconMode"; r.checked = mode === val; r.disabled = !enabled;
+      r.onchange = function () { mode = val; modeChosen = true; drawLook(); };
+      l.appendChild(r); l.appendChild(document.createTextNode(text));
+      opts.appendChild(l);
+    }
+    if (orig && orig.icon) opt("keep", "Ícone atual", true);
+    opt("app", app ? "Ícone da app " + app : "Ícone da app (escolha uma app)", !!app);
+    opt("badge", "Letras e cor", true);
+    var bd = el("div", "bdg");
+    var bi = el("input"); bi.type = "text"; bi.maxLength = 3; bi.value = b.badge;
+    bi.oninput = function () { b.badge = bi.value.toUpperCase(); badgeTouched = true; mode = "badge"; modeChosen = true; drawPreviewOnly(); };
+    var ci = el("input"); ci.type = "color"; ci.value = b.color;
+    ci.oninput = function () { b.color = ci.value; drawPreviewOnly(); };
+    ci.onchange = function () { mode = "badge"; modeChosen = true; drawLook(); };
+    bd.appendChild(bi); bd.appendChild(ci);
+    opts.appendChild(bd);
+    opts.appendChild(el("p", "help", "As letras e a cor também aparecem se o ícone não carregar."));
+  }
+  function drawPreviewOnly() {
+    var ic = pv.querySelector(".ic");
+    if (mode === "badge" && ic) { ic.innerHTML = ""; ic.textContent = b.badge || "?"; ic.style.background = b.color; }
+    pv.querySelector(".t").textContent = name.value.trim() || "Nome";
+    var radios = opts.querySelectorAll("input[type=radio]");
+    var vals = [];
+    if (orig && orig.icon) vals.push("keep");
+    vals.push("app", "badge");
+    for (var i = 0; i < radios.length; i++) radios[i].checked = vals[i] === mode;
+  }
+  name.oninput = function () { autoBadge(); drawPreviewOnly(); var bi = opts.querySelector(".bdg input[type=text]"); if (bi) bi.value = b.badge; };
+
+  var r = el("div", "row");
+  var ok = el("button", "", orig ? "Guardar" : "Adicionar");
+  var no = el("button", "sec", "Cancelar");
+  no.onclick = function () { bt.editing = null; renderButtons(); };
+  ok.onclick = async function () {
+    b.label = name.value.trim();
+    b.targets = b.targets.map(function (t) { return { type: t.type, target: t.target.trim() }; })
+      .filter(function (t) { return t.target; });
+    if (!b.label) { toast("Escreva o nome do botão", true); return; }
+    if (!b.targets.length) { toast("Indique o que o botão abre", true); return; }
+    b.badge = (b.badge || "").trim() || b.label.slice(0, 2).toUpperCase();
+    if (mode === "app") b.icon = "app:" + firstApp();
+    else if (mode === "badge") b.icon = "";
+    var next = bt.list.slice(0);
+    if (orig) next[idx] = b; else next.push(b);
+    ok.disabled = true;
+    if (mode === "app") toast("A guardar e a buscar o ícone…");
+    if (!(await saveButtons(next, orig ? "Botão guardado" : "Botão adicionado"))) ok.disabled = false;
+  };
+  r.appendChild(ok); r.appendChild(no);
+  box.appendChild(r);
+
+  drawTargets();
+  drawLook();
+  setTimeout(function () { name.focus(); }, 0);
+  return box;
+}
+
+async function saveButtons(next, okMsg) {
+  try {
+    var d = await api("/api/settings", { buttons: next });
+    bt.list = d.buttons; bt.editing = null;
+    renderButtons();
+    toast(okMsg + ". O tablet atualiza sozinho.");
+    return true;
+  } catch (e) { toast(e.message, true); return false; }
+}
+
+async function loadButtons() {
+  try {
+    var d = await api("/api/settings/buttons");
+    bt.list = d.buttons; bt.apps = d.apps; bt.max = d.max;
+    var dl = $("appList");
+    d.apps.forEach(function (a) { var o = el("option"); o.value = a; dl.appendChild(o); });
+    renderButtons();
+  } catch (e) { $("btStatus").textContent = e.message; toast(e.message, true); }
+}
+$("btAdd").onclick = function () { bt.editing = bt.list.length; renderButtons(); };
+
 load();
+loadButtons();
 </script>
 </body>
 </html>

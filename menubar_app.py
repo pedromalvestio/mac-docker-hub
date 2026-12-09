@@ -48,6 +48,7 @@ class DeckMenuBarApp(rumps.App):
                                                callback=self.toggle_tablet_auto)
         self.prefs_item = rumps.MenuItem("Preferências…", callback=self.open_preferences)
         self.edit_item = rumps.MenuItem("Editar botões…", callback=self.edit_buttons)
+        self.edit_file_item = rumps.MenuItem("Abrir ficheiro de configuração…", callback=self.edit_config_file)
         self.diag_item = rumps.MenuItem("Diagnóstico Outlook", callback=self.outlook_diagnostic)
         self.toggle_item = rumps.MenuItem("Iniciar servidor", callback=self.toggle)
         self.restart_item = rumps.MenuItem("Reiniciar servidor", callback=self.restart)
@@ -55,7 +56,8 @@ class DeckMenuBarApp(rumps.App):
 
         self.menu = [
             self.status_item, self.url_item, self.metrics_item, self.outlook_item, None,
-            self.open_item, self.tablet_item, self.tablet_auto_item, self.prefs_item, self.edit_item, self.diag_item, None,
+            self.open_item, self.tablet_item, self.tablet_auto_item, self.prefs_item, self.edit_item,
+            self.edit_file_item, self.diag_item, None,
             self.toggle_item, self.restart_item, None,
             self.quit_item,
         ]
@@ -233,6 +235,13 @@ class DeckMenuBarApp(rumps.App):
             webbrowser.open(f"http://127.0.0.1:{st['port']}/settings")
 
     def edit_buttons(self, _):
+        st = server.get_status()
+        if st["running"]:
+            webbrowser.open(f"http://127.0.0.1:{st['port']}/settings#botoes")
+        else:
+            rumps.alert("Editar botões", "Inicie o servidor primeiro.")
+
+    def edit_config_file(self, _):
         subprocess.run(["open", "-t", server.CONFIG_PATH])
 
     def outlook_diagnostic(self, _):
