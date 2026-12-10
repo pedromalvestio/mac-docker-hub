@@ -15,6 +15,10 @@ DEFAULT_WEATHER = {"label": "Linda-a-Velha, Oeiras", "latitude": 38.7117, "longi
 DEFAULT_TZ = "Europe/Lisbon"
 
 MAX_CALENDARS = 6
+# Modo Auto (botão ▶ do tablet): telas que entram na rotação e segundos em cada uma
+ROTATION_TABS = ("deck", "outlook", "monitor", "weather", "clock")
+ROTATION_MIN_SECS, ROTATION_MAX_SECS = 3, 600
+DEFAULT_ROTATION = [{"id": t, "secs": 7} for t in ROTATION_TABS]
 CAL_PALETTE = ("#3b82f6", "#10b981", "#f59e0b", "#ec4899", "#8b5cf6", "#ef4444")
 _ID_RE = re.compile(r"^[a-z0-9_-]{1,24}$")
 
@@ -50,6 +54,25 @@ def _clean_url(u):
     if len(u) > 4096:
         raise ValueError("Link do calendário demasiado longo")
     return u
+
+
+def _clean_rotation(rot):
+    """[{id, secs}] só com telas conhecidas, sem repetidas, 3–600 s. Levanta ValueError (PT)."""
+    if not isinstance(rot, list) or len(rot) > len(ROTATION_TABS):
+        raise ValueError("Rotação inválida")
+    out, seen = [], set()
+    for r in rot:
+        if not isinstance(r, dict) or r.get("id") not in ROTATION_TABS or r["id"] in seen:
+            raise ValueError("Tela inválida na rotação")
+        secs = r.get("secs")
+        if isinstance(secs, bool) or not isinstance(secs, (int, float)) or secs != int(secs):
+            raise ValueError("O tempo de cada tela é um número inteiro de segundos")
+        secs = int(secs)
+        if not (ROTATION_MIN_SECS <= secs <= ROTATION_MAX_SECS):
+            raise ValueError("O tempo de cada tela vai de %d a %d segundos" % (ROTATION_MIN_SECS, ROTATION_MAX_SECS))
+        seen.add(r["id"])
+        out.append({"id": r["id"], "secs": secs})
+    return out
 
 
 def available_timezones():
@@ -131,6 +154,11 @@ class SettingsStore:
         if data.get("timezone") not in zoneinfo.available_timezones():
             data["timezone"] = mac_timezone()
             changed = True
+        try:
+            data["rotation"] = _clean_rotation(data.get("rotation"))
+        except ValueError:
+            data["rotation"] = [dict(r) for r in DEFAULT_ROTATION]
+            changed = True
         self._data = data
         if changed or not os.path.exists(self._path):
             self._write_locked()
@@ -201,6 +229,8 @@ class SettingsStore:
             if not isinstance(tz, str) or tz not in zoneinfo.available_timezones():
                 raise ValueError("Fuso horário inválido")
             out["timezone"] = tz
+        if "rotation" in partial:
+            out["rotation"] = _clean_rotation(partial["rotation"])
         return out
 
     def update(self, partial):
