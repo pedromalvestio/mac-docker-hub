@@ -164,6 +164,25 @@
       border-color: #10b981;
       color: #ffffff;
     }
+    /* Modo Auto: o botão vai enchendo (da esquerda para a direita) até mudar de tela.
+       Uma só transição de transform por tela: o tablet não redesenha nada pelo meio. */
+    #btnAuto { position: relative; overflow: hidden; }
+    #btnAuto svg { position: relative; }
+    #btnAuto .ic-pause { display: none; }
+    #btnAuto.auto-on .ic-play { display: none; }
+    #btnAuto.auto-on .ic-pause { display: block; }
+    .auto-fill {
+      position: absolute;
+      left: 0; top: 0; bottom: 0;
+      width: 100%;
+      background-color: rgba(255, 255, 255, 0.30);
+      -webkit-transform: scaleX(0);
+      transform: scaleX(0);
+      -webkit-transform-origin: 0 50%;
+      transform-origin: 0 50%;
+      display: none;
+    }
+    #btnAuto.auto-on .auto-fill { display: block; }
 
     /* Área principal que preenche toda a tela restante */
     .main {
@@ -1620,8 +1639,13 @@
     <div class="top-right">
       <!-- Auto ciclo -->
       <button class="icon-btn" id="btnAuto" title="Auto" onclick="toggleAuto()">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <span class="auto-fill" id="autoFill"></span>
+        <svg class="ic-play" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
           <polygon points="5 3 19 12 5 21 5 3"></polygon>
+        </svg>
+        <svg class="ic-pause" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <line x1="8" y1="5" x2="8" y2="19"></line>
+          <line x1="16" y1="5" x2="16" y2="19"></line>
         </svg>
       </button>
       <!-- Brilho baixo (alto contraste) -->
@@ -2437,25 +2461,95 @@
       area.addEventListener("mouseleave", function() { mouseDown = false; end(); }, false);
     })();
 
+    // ===== Modo Auto =====
+    // As telas e os segundos de cada uma vêm das Preferências do Mac (/api/config "rotation").
+    // Sem configuração: todas as telas visíveis, 7 s cada (como antes).
+    var AUTO_DEFAULT_SECS = 7;
+    var autoRot = null; // { id: segundos }
+
+    function applyRotation(rot) {
+      var map = null, i;
+      if (rot && Object.prototype.toString.call(rot) === "[object Array]") {
+        map = {};
+        for (i = 0; i < rot.length; i++) {
+          if (rot[i] && typeof rot[i].id === "string" && rot[i].secs >= 1) map[rot[i].id] = rot[i].secs;
+        }
+      }
+      autoRot = map;
+      if (autoEnabled) autoStart();
+    }
+
+    function autoSecs(tab) {
+      if (!autoRot) return isShownTab(tab) ? AUTO_DEFAULT_SECS : 0;
+      return (autoRot.hasOwnProperty(tab) && isShownTab(tab)) ? autoRot[tab] : 0;
+    }
+
+    // próxima tela da rotação depois de `from`, pela ordem das abas (pode ser a própria)
+    function autoNext(from) {
+      var idx = -1, i;
+      for (i = 0; i < TABS.length; i++) {
+        if (TABS[i] === from) { idx = i; break; }
+      }
+      for (i = 1; i <= TABS.length; i++) {
+        var t = TABS[(idx + i + TABS.length) % TABS.length];
+        if (autoSecs(t)) return t;
+      }
+      return null;
+    }
+
+    function autoFill(secs) {
+      var f = document.getElementById("autoFill");
+      f.style.webkitTransition = "none";
+      f.style.transition = "none";
+      f.style.webkitTransform = "scaleX(0)";
+      f.style.transform = "scaleX(0)";
+      if (!secs) return;
+      f.offsetWidth; // aplica o 0 antes de começar a encher
+      f.style.webkitTransition = "-webkit-transform " + secs + "s linear";
+      f.style.transition = "transform " + secs + "s linear";
+      f.style.webkitTransform = "scaleX(1)";
+      f.style.transform = "scaleX(1)";
+    }
+
+    function autoSchedule(tab) {
+      if (autoTimer) { clearTimeout(autoTimer); autoTimer = null; }
+      var secs = autoSecs(tab);
+      autoFill(secs);
+      autoTimer = setTimeout(function() {
+        autoTimer = null;
+        if (!autoEnabled) return;
+        var next = autoNext(currentTab);
+        if (!next) { toggleAuto(); return; }
+        if (next !== currentTab) selectTab(next, false, "right");
+        autoSchedule(next);
+      }, secs * 1000);
+    }
+
+    // fica na tela atual se ela estiver na rotação; senão salta já para a seguinte
+    function autoStart() {
+      var tab = autoSecs(currentTab) ? currentTab : autoNext(currentTab);
+      if (!tab) {
+        toggleAuto();
+        showToast("<b>Modo Auto</b> · Nenhuma tela marcada nas Preferências do Mac", true);
+        return;
+      }
+      if (tab !== currentTab) selectTab(tab, false, "right");
+      autoSchedule(tab);
+    }
+
     function toggleAuto() {
       autoEnabled = !autoEnabled;
       var btn = document.getElementById("btnAuto");
       if (autoEnabled) {
         btn.className = "icon-btn auto-on";
-        autoTimer = setInterval(function() {
-          var idx = 0;
-          for (var i = 0; i < TABS.length; i++) {
-            if (TABS[i] === currentTab) { idx = i; break; }
-          }
-          var next = TABS[(idx + 1) % TABS.length];
-          selectTab(next, false, "right");
-        }, 7000);
+        autoStart();
       } else {
         btn.className = "icon-btn";
         if (autoTimer) {
-          clearInterval(autoTimer);
+          clearTimeout(autoTimer);
           autoTimer = null;
         }
+        autoFill(0);
       }
     }
 
@@ -4078,6 +4172,7 @@
       if (!err && cfg) {
         renderConfig(cfg);
         applyPages(cfg.pages);
+        applyRotation(cfg.rotation);
       }
     });
 
@@ -4087,7 +4182,10 @@
       if (!v) return;
       if (cfgVersion !== null && v !== cfgVersion) {
         xhrGet("/api/config", function(err, cfg) {
-          if (!err && cfg) renderConfig(cfg);
+          if (!err && cfg) {
+            renderConfig(cfg);
+            applyRotation(cfg.rotation);
+          }
         });
       }
       cfgVersion = v;

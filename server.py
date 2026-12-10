@@ -97,12 +97,24 @@ def load_config():
         return json.load(f)
 
 
+_ROTATION_VER = 0
+
+
 def config_version():
-    """Muda sempre que o buttons.json é gravado (o tablet volta a pedir os botões)."""
+    """Muda quando o buttons.json é gravado ou a rotação do Modo Auto muda
+    (o tablet volta a pedir /api/config)."""
     try:
-        return int(os.path.getmtime(CONFIG_PATH) * 1000)
+        mtime = int(os.path.getmtime(CONFIG_PATH) * 1000)
     except OSError:
-        return 0
+        mtime = 0
+    return "%d-%d" % (mtime, _ROTATION_VER)
+
+
+def public_config():
+    """buttons.json + a rotação do Modo Auto (só essa chave das Preferências)."""
+    cfg = load_config()
+    cfg["rotation"] = SETTINGS.get().get("rotation", settings_store.DEFAULT_ROTATION)
+    return cfg
 
 
 def get_local_ip():
@@ -1307,8 +1319,11 @@ CALENDAR = calendar_ics.CalendarWatcher(os.path.dirname(CONFIG_PATH), SETTINGS)
 
 
 def _on_settings_changed(keys):
+    global _ROTATION_VER
     if "calendars" in keys or "timezone" in keys:
         CALENDAR.refresh_async()
+    if "rotation" in keys:
+        _ROTATION_VER += 1
 
 
 SETTINGS.add_listener(_on_settings_changed)
@@ -1396,7 +1411,23 @@ class DeckHandler(BaseHTTPRequestHandler):
         return {"calendars": cals, "max_calendars": settings_store.MAX_CALENDARS,
                 "palette": list(settings_store.CAL_PALETTE), "weather": st["weather"],
                 "timezone": st["timezone"], "mac_timezone": settings_store.mac_timezone(),
-                "timezones": settings_store.available_timezones()}
+                "timezones": settings_store.available_timezones(),
+                "rotation": st.get("rotation", settings_store.DEFAULT_ROTATION),
+                "rotation_limits": [settings_store.ROTATION_MIN_SECS, settings_store.ROTATION_MAX_SECS],
+                "pages": self._pages_order()}
+
+    @staticmethod
+    def _pages_order():
+        """Ordem das telas do tablet (chave "pages" do buttons.json; inválidas ignoradas)."""
+        try:
+            pages = load_config().get("pages")
+        except Exception:
+            pages = None
+        out = []
+        for p in pages if isinstance(pages, list) else []:
+            if p in settings_store.ROTATION_TABS and p not in out:
+                out.append(p)
+        return out or list(settings_store.ROTATION_TABS)
 
     def _settings_get(self, path):
         if not self._settings_guard():
@@ -1482,7 +1513,7 @@ class DeckHandler(BaseHTTPRequestHandler):
                 return
             self._send_json({"ok": True, "buttons": buttons_editor.editor_view(saved)})
             return
-        keys = ("weather", "timezone", "calendar_add", "calendar_update", "calendar_remove")
+        keys = ("weather", "timezone", "rotation", "calendar_add", "calendar_update", "calendar_remove")
         partial = {k: data[k] for k in keys if k in data}
         if not partial:
             self._send_json({"ok": False, "error": "Nada para guardar"}, status=HTTPStatus.BAD_REQUEST)
@@ -1624,7 +1655,7 @@ class DeckHandler(BaseHTTPRequestHandler):
             self._send_file(os.path.join(STATIC_DIR, "appicon", _APP_ICON_ROUTES[path]), "image/png",
                             cache_control="public, max-age=86400")
         elif path == "/api/config":
-            self._send_json(load_config())
+            self._send_json(public_config())
         elif path == "/api/metrics":
             self._send_json(TELEMETRY.get_metrics())
         elif path == "/api/media":

@@ -20,7 +20,7 @@ Painel estilo Stream Deck + Smart Dashboard criado especificamente para rodar li
 - **Controles rápidos:** `Vol -`, `Mute`, `Vol +`, `Play / Pause`, `Terminal`.
 - **Monitor do Mac em tempo real:** CPU (%), Temperatura do chip Apple Silicon (°C média/máx, SSD e Bateria via `IOKit` sem precisar de `sudo`), RAM e Disco.
 - **Clima em Linda-a-Velha, Oeiras, Portugal:** buscado pelo Mac (evitando erros de HTTPS no Android 4.2.2) via Open-Meteo.
-- **Relógio + Modo Auto:** alterna automaticamente entre as abas estilo Echo Show.
+- **Relógio + Modo Auto:** o botão ▶ alterna sozinho entre as telas escolhidas nas Preferências, cada uma pelo tempo definido; o botão vai enchendo até mudar de tela.
 
 ## Como personalizar botões
 
@@ -157,6 +157,7 @@ Menu da barra de menus › **Preferências…** abre `http://127.0.0.1:<porta>/s
 - **Agenda**: lista de calendários (cor, nome, host; nunca o link) com editar/remover e formulário para adicionar (máx. 6). O link é testado antes de guardar.
 - **Previsão do tempo**: pesquisa de cidade (Open-Meteo) e guarda nome + coordenadas.
 - **Fuso horário**: lista de fusos, com botão "Usar o do Mac".
+- **Modo Auto (botão ▶ no tablet)**: que telas entram na rotação e quantos segundos fica em cada uma (3 a 600). A rotação segue a ordem das abas (`pages`). Sem nada guardado, valem todas as telas a 7 s. Ao ligar o ▶, o tablet fica na tela atual se ela estiver na rotação; senão salta logo para a seguinte. O botão passa a pausa e vai enchendo até mudar de tela. Tocar numa aba ou deslizar desliga-o. O tablet recebe as mudanças sozinho, sem recarregar.
 
 Ficam em `settings.json`, ao lado do `buttons.json` (em `~/Library/Application Support/MacTabletDeck/` no app), com permissões 600 e escrita atómica. Na primeira execução migra o link de `calendar.json`, o local de `weather` do `buttons.json` (que passa a ser só o valor inicial) e o fuso do Mac. `DECK_SETTINGS_FILE` muda o caminho (testes).
 

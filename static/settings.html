@@ -67,6 +67,13 @@
   .bdg { display: flex; gap: 8px; margin-left: 24px; }
   .bdg input[type=text] { width: 80px; text-transform: uppercase; }
   .bdg input[type=color] { width: 48px; height: 40px; padding: 2px; }
+  .rot { display: flex; align-items: center; gap: 12px; background: #0b0f17; border: 1px solid #1f2937; border-radius: 10px; padding: 8px 12px; margin-top: 8px; }
+  .rot label { flex: 1; display: flex; align-items: center; gap: 10px; cursor: pointer; }
+  .rot input[type=checkbox] { width: 18px; height: 18px; margin: 0; accent-color: #10b981; }
+  .rot input[type=number] { width: 84px; text-align: right; }
+  .rot .u { color: #94a3b8; width: 70px; }
+  .rot.off label span, .rot.off .u { color: #64748b; }
+  .rot.hid { opacity: .5; }
   #toast { position: fixed; left: 50%; bottom: 28px; transform: translateX(-50%); background: #1f2937; border: 1px solid #334155; padding: 10px 18px; border-radius: 10px; opacity: 0; transition: opacity .2s; pointer-events: none; max-width: 90vw; }
   #toast.show { opacity: 1; } #toast.err { border-color: #f87171; color: #fca5a5; }
 </style>
@@ -83,6 +90,14 @@
     <div class="row"><button id="btAdd">Adicionar botão</button></div>
     <p class="help">O tablet atualiza os botões sozinho poucos segundos depois de guardar.</p>
     <datalist id="appList"></datalist>
+  </section>
+
+  <section id="auto">
+    <h2>Modo Auto (botão ▶ no tablet)</h2>
+    <p class="status off" id="rotStatus">…</p>
+    <div id="rotList"></div>
+    <div class="row"><button id="rotSave">Guardar</button></div>
+    <p class="help">Com o ▶ ligado, o tablet passa pelas telas marcadas, pela ordem das abas, e o botão vai enchendo até mudar de tela. Tocar numa aba ou deslizar desliga o Modo Auto.</p>
   </section>
 
   <section>
@@ -218,9 +233,65 @@ function editCal(c, row) {
   row.appendChild(name); row.appendChild(sw); row.appendChild(url); row.appendChild(r);
 }
 
+var ROT_NAMES = { deck: "Deck (atalhos)", outlook: "Agenda", monitor: "Monitor", weather: "Clima", clock: "Relógio" };
+var rotDraft = null;
+
+function rotSummary(list) {
+  var on = list.filter(function (r) { return r.on; });
+  if (!on.length) return "Nenhuma tela marcada: o ▶ não faz nada";
+  var total = on.reduce(function (a, r) { return a + r.secs; }, 0);
+  var t = total >= 60 ? Math.floor(total / 60) + " min" + (total % 60 ? " " + (total % 60) + " s" : "") : total + " s";
+  return on.length + (on.length === 1 ? " tela" : " telas") + " · uma volta completa demora " + t;
+}
+
+function renderRotation() {
+  var s = state, lim = s.rotation_limits;
+  if (!rotDraft) {
+    var cur = {};
+    s.rotation.forEach(function (r) { cur[r.id] = r.secs; });
+    var order = s.pages.slice(0);
+    Object.keys(ROT_NAMES).forEach(function (id) { if (order.indexOf(id) < 0) order.push(id); });
+    rotDraft = order.map(function (id) {
+      return { id: id, on: cur.hasOwnProperty(id), secs: cur[id] || 10, hidden: s.pages.indexOf(id) < 0 };
+    });
+  }
+  var box = $("rotList");
+  box.innerHTML = "";
+  rotDraft.forEach(function (r) {
+    var row = document.createElement("div");
+    row.className = "rot" + (r.on ? "" : " off") + (r.hidden ? " hid" : "");
+    var lab = document.createElement("label");
+    var cb = document.createElement("input"); cb.type = "checkbox"; cb.checked = r.on;
+    var nm = document.createElement("span");
+    nm.textContent = ROT_NAMES[r.id] + (r.hidden ? " (escondida no tablet)" : "");
+    lab.appendChild(cb); lab.appendChild(nm);
+    var n = document.createElement("input"); n.type = "number"; n.min = lim[0]; n.max = lim[1]; n.step = 1;
+    n.value = r.secs; n.disabled = !r.on;
+    var u = document.createElement("span"); u.className = "u"; u.textContent = "segundos";
+    cb.onchange = function () { r.on = cb.checked; renderRotation(); };
+    n.oninput = function () { var v = parseInt(n.value, 10); if (v) { r.secs = v; $("rotStatus").textContent = rotSummary(rotDraft); } };
+    row.appendChild(lab); row.appendChild(n); row.appendChild(u);
+    box.appendChild(row);
+  });
+  var st = $("rotStatus");
+  st.textContent = rotSummary(rotDraft);
+  st.className = "status " + (rotDraft.some(function (r) { return r.on; }) ? "ok" : "off");
+}
+
+$("rotSave").onclick = async function () {
+  var lim = state.rotation_limits, bad = null;
+  var rot = rotDraft.filter(function (r) { return r.on; }).map(function (r) {
+    if (!(r.secs >= lim[0] && r.secs <= lim[1])) bad = ROT_NAMES[r.id];
+    return { id: r.id, secs: r.secs };
+  });
+  if (bad) { toast(bad + ": o tempo vai de " + lim[0] + " a " + lim[1] + " segundos", true); return; }
+  if (await save({ rotation: rot }, "Modo Auto guardado. O tablet atualiza sozinho.")) { rotDraft = null; renderRotation(); }
+};
+
 function render() {
   var s = state;
   renderCals();
+  renderRotation();
   $("wxCurrent").textContent = s.weather.label + " (" + s.weather.latitude + ", " + s.weather.longitude + ")";
   var sel = $("tz");
   if (!sel.options.length) {
