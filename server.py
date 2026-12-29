@@ -26,6 +26,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import buttons_editor
 import calendar_ics
 import outlook_notifs
+import script_host
 import settings_store
 
 BASE_DIR = (sys._MEIPASS if getattr(sys, "frozen", False) and hasattr(sys, "_MEIPASS")
@@ -251,17 +252,16 @@ def _is_running(proc_name):
 
 
 def _run_osascript(script, timeout=2.5):
-    try:
-        res = subprocess.run(["osascript", "-e", script], capture_output=True, text=True, timeout=timeout)
-        if res.returncode == 0:
-            return res.stdout.strip()
-    except Exception:
-        pass
-    return ""
+    """AppleScript no osascript permanente (ver script_host). Tem de devolver texto."""
+    ok, out = script_host.HOST.run(script, timeout=timeout)
+    return out if ok else ""
 
 
 def _read_volume_settings():
-    out = _run_osascript("get volume settings", timeout=1.5)
+    out = _run_osascript(
+        'set v to get volume settings\n'
+        'return "output volume:" & (output volume of v) & ", output muted:" & (output muted of v)',
+        timeout=1.5)
     vol = None
     muted = False
     if out:
@@ -587,7 +587,9 @@ def _browser_list_script(app):
         f'        if {cond} then\n'
         '          set r to ""\n'
         '          try\n'
-        f'            set r to {run_js}\n'
+        '            with timeout of 1 second\n'
+        f'              set r to {run_js}\n'
+        '            end timeout\n'
         '            if r is missing value then set r to ""\n'
         '          on error e\n'
         '            set r to "ERR:" & e\n'
@@ -640,18 +642,27 @@ def _chrome_list_jxa(pid):
     return (
         "(function(){\n"
         "var FS=%s, RS=%s, PATS=%s, JS=%s;\n"
+        # Abas adormecidas não respondem: 1 s de limite por aba e 60 s sem voltar a tentar
+        # (a memória fica no osascript permanente). A aba ativa é sempre tentada.
+        "var G=globalThis.__deckStuck||(globalThis.__deckStuck={}), t0=Date.now();\n"
+        "for (var g in G) if (G[g]<t0) delete G[g];\n"
         "var c=Application(%d); var out='';\n"
         "var ws=c.windows();\n"
         "for (var wi=0; wi<ws.length; wi++) {\n"
-        "  var w=ws[wi]; var urls=w.tabs.url(); var ttls=w.tabs.title();\n"
+        "  var w=ws[wi]; var urls=w.tabs.url(); var ttls=w.tabs.title(); var act=-1;\n"
         "  for (var ti=0; ti<urls.length; ti++) {\n"
         "    var u=urls[ti];\n"
         "    if (!u || u.indexOf('http')!==0) continue;\n"
         "    var hit=false; for (var k=0;k<PATS.length;k++){ if(u.indexOf(PATS[k])>=0){hit=true;break;} }\n"
         "    if (!hit) continue;\n"
+        "    if (act<0) act=w.activeTabIndex()-1;\n"
         "    var r='';\n"
-        "    try { r=w.tabs[ti].execute({javascript: JS}); if (r===null||r===undefined) r=''; }\n"
-        "    catch(e) { r='ERR:'+e.message; }\n"
+        "    if ((G[u] && ti!==act) || Date.now()-t0>1800) r='ERR:sem resposta';\n"
+        "    else {\n"
+        "      var t1=Date.now();\n"
+        "      try { r=w.tabs[ti].execute({javascript: JS}, {timeout: 1}); if (r===null||r===undefined) r=''; }\n"
+        "      catch(e) { r='ERR:'+e.message; if (Date.now()-t1>900) G[u]=Date.now()+60000; }\n"
+        "    }\n"
         "    out += (wi+1)+FS+(ti+1)+FS+u+FS+ttls[ti]+FS+r+RS;\n"
         "  }\n"
         "}\n"
@@ -661,12 +672,8 @@ def _chrome_list_jxa(pid):
 
 
 def _run_jxa(src, timeout=3):
-    try:
-        res = subprocess.run(["osascript", "-l", "JavaScript", "-e", src],
-                             capture_output=True, text=True, timeout=timeout)
-        return res.returncode, res.stdout.strip(), res.stderr.strip()
-    except Exception as e:
-        return 1, "", str(e)
+    ok, out = script_host.HOST.run(src, lang="js", timeout=timeout)
+    return (0, out, "") if ok else (1, "", out)
 
 
 def _parse_browser_output(app, out):
@@ -734,13 +741,19 @@ def _parse_browser_output(app, out):
 def _read_browser(app):
     """Lê as abas de média de um browser. Devolve (melhor candidato | None, js_disabled)."""
     pid = None
+    if time.monotonic() < _BROWSER_RETRY_AT.get(app, 0):
+        return None, False
+    t0 = time.monotonic()
     if app == "Google Chrome":
         pid = _chrome_user_pid()
         if pid is None:
             return None, False
-        _rc, out, _err = _run_jxa(_chrome_list_jxa(pid), timeout=3)
+        _rc, out, _err = _run_jxa(_chrome_list_jxa(pid), timeout=4)
     else:
-        out = _run_osascript(_browser_list_script(app), timeout=3)
+        out = _run_osascript(_browser_list_script(app), timeout=4)
+    if not out and time.monotonic() - t0 >= 4:
+        # Browser bloqueado: cada tentativa mata e relança o osascript, por isso espera 1 min
+        _BROWSER_RETRY_AT[app] = time.monotonic() + 60
     cands, js_disabled = _parse_browser_output(app, out)
     if pid is not None:
         for c in cands:
@@ -770,6 +783,7 @@ def _read_browser(app):
 
 
 _LAST_BROWSER_TAB = {}
+_BROWSER_RETRY_AT = {}  # app -> instante a partir do qual se volta a tentar
 
 
 def read_now_playing():
@@ -1308,7 +1322,7 @@ def pomodoro_alert(phase, next_phase):
             subprocess.run(["afplay", _POMO_SOUND], capture_output=True, timeout=5)
         except Exception:
             pass
-        _run_osascript(f'display notification "{safe_body}" with title "Pomodoro"', timeout=3)
+        _osascript_raw(f'display notification "{safe_body}" with title "Pomodoro"', timeout=3)
 
     threading.Thread(target=run, daemon=True).start()
 
